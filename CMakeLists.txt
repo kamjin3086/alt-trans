@@ -62,6 +62,16 @@ if(ALTRANS_BUILD_APP)
             find_package(protobuf CONFIG REQUIRED)
             find_path(SENTENCEPIECE_INCLUDE_DIR NAMES sentencepiece_processor.h REQUIRED)
             find_library(SENTENCEPIECE_LIBRARY NAMES sentencepiece REQUIRED)
+            # A Debug import library here means the vcpkg triplet installed both
+            # configurations, and CMake resolved the wrong one. Link errors are then
+            # reported as LNK2038 (MDd_DynamicDebug) far from the cause.
+            if(SENTENCEPIECE_LIBRARY MATCHES "[/\\\\]debug[/\\\\]")
+                message(FATAL_ERROR
+                    "Found the Debug SentencePiece library (${SENTENCEPIECE_LIBRARY}). "
+                    "Configure with -DVCPKG_TARGET_TRIPLET=x64-windows-release and "
+                    "-DVCPKG_OVERLAY_TRIPLETS=<repo>/packaging/windows/triplets.")
+            endif()
+            message(STATUS "Using SentencePiece: ${SENTENCEPIECE_LIBRARY}")
             # vcpkg ships SentencePiece as a static library on Windows.
             set(engine_libraries Tesseract::libtesseract leptonica ${SENTENCEPIECE_LIBRARY}
                 protobuf::libprotobuf-lite absl::strings absl::flags absl::flags_parse absl::log absl::check)

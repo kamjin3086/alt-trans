@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 45
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+      VCPKG_TRIPLET: x64-windows-release
       VCPKG_REVISION: 389fc9ebdbd27df4b0a0889467308fbd21d9ff45
       TESSDATA_REVISION: 65727574dfcd264acbb0c3e07860e4e9e9b22185
     steps:
@@ -27,7 +28,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .vcpkg-cache
-          key: vcpkg-windows-x64-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-windows-${{ env.VCPKG_TRIPLET }}-${{ hashFiles('vcpkg.json') }}
       - name: Prepare CPU libraries
         shell: pwsh
         run: |
@@ -50,7 +51,8 @@ jobs:
         run: |
           cmake -S . -B build -G 'Visual Studio 17 2022' -A x64 `
             -DCMAKE_TOOLCHAIN_FILE="$pwd/vendor/vcpkg/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows -DALTRANS_CT2_SOURCE_DIR="$pwd/vendor/ct2"
+            -DVCPKG_TARGET_TRIPLET=$env:VCPKG_TRIPLET -DALTRANS_CT2_SOURCE_DIR="$pwd/vendor/ct2" `
+            -DVCPKG_OVERLAY_TRIPLETS="$pwd/packaging/windows/triplets"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build build --config Release --parallel 4
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -61,7 +63,7 @@ jobs:
         run: |
           cmake --install build --config Release --prefix "$pwd/stage"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Get-ChildItem build/vcpkg_installed/x64-windows/bin -Filter '*.dll' | Copy-Item -Destination stage/bin
+          Get-ChildItem "build/vcpkg_installed/$env:VCPKG_TRIPLET/bin" -Filter '*.dll' | Copy-Item -Destination stage/bin
           windeployqt --release --qmldir qml stage/bin/alt-trans.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           windeployqt --release stage/bin/alt-trans-engine.exe
@@ -70,7 +72,7 @@ jobs:
           Copy-Item LICENSE stage/bin/licenses/Alt-Trans.txt
           Copy-Item stage/share/licenses/alt-trans/* stage/bin/licenses/
           Copy-Item packaging/windows/THIRD-PARTY.md stage/bin/licenses/
-          Get-ChildItem build/vcpkg_installed/x64-windows/share -Directory | ForEach-Object {
+          Get-ChildItem "build/vcpkg_installed/$env:VCPKG_TRIPLET/share" -Directory | ForEach-Object {
             $notice = Join-Path $_.FullName copyright
             if (Test-Path $notice) { Copy-Item $notice "stage/bin/licenses/$($_.Name).txt" }
           }
