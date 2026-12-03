@@ -70,12 +70,15 @@ int main(int argc, char **argv) {
     const QCommandLineOption models(u"models"_s, u"Local model directory"_s, u"directory"_s);
     const QCommandLineOption download(u"download"_s, u"Install the verified model packs"_s);
     const QCommandLineOption worker(u"worker"_s, u"Read JSON requests from stdin"_s);
-    parser.addOptions({models, download, worker});
+    const QCommandLineOption progress(u"progress"_s, u"Download progress output: text or json"_s, u"mode"_s,
+                                      u"text"_s);
+    parser.addOptions({models, download, worker, progress});
     parser.process(app);
     if (parser.value(models).isEmpty() || parser.isSet(download) == parser.isSet(worker)) parser.showHelp(2);
     if (parser.isSet(download)) {
+        const auto mode = parser.value(progress) == u"json"_s ? ModelProgressMode::Json : ModelProgressMode::Text;
         try {
-            installModels(parser.value(models));
+            installModels(parser.value(models), mode);
             return 0;
         } catch (const std::exception &error) {
             QTextStream(stderr) << QString::fromUtf8(error.what()) << Qt::endl;

@@ -18,8 +18,10 @@ stdin/stdout pipes to an asynchronous local worker. The worker returns the
 recognized text and optional translation. With the default warm-cache setting,
 the worker retains only the most recently used language direction; the app
 terminates it after two idle minutes. No local network listener is used. Extract and offline translate never call the HTTP adapter;
-remote translate sends only the recognized text after local OCR. The model
-installer is a separate command of the native engine, with a pinned SHA-256 catalog. No Python runtime is involved in inference or model downloads. Edited OCR text and explicitly
+remote translate sends only the recognized text after local OCR. The model installer is a separate command of the native engine, with a pinned SHA-256 catalog.
+It writes each file to a `.part` sibling, resumes an interrupted transfer from the bytes already on
+disk, and only renames a file once its size and SHA-256 match, so a half download is never treated as
+installed. Progress is reported as JSON lines for the app to display. No Python runtime is involved in inference or model downloads. Edited OCR text and explicitly
 requested clipboard text enter the worker as UTF-8 without an image, always
 bypassing OCR and the HTTP adapter. See `models/README.md` for the model layout.
 
