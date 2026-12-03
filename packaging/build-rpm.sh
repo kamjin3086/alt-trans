@@ -33,7 +33,7 @@ done
 tar -czf "$work/rpm/SOURCES/ctranslate2-4.8.1.tar.gz" -C "$work" ctranslate2-4.8.1
 cd "$root"
 tar --transform="s,^,alt-trans-$version/," --exclude='__pycache__' -czf "$work/rpm/SOURCES/alt-trans-$version.tar.gz" \
-    CMakeLists.txt README.md ARCHITECTURE.md LICENSE models packaging qml src tests
+    CMakeLists.txt README.md README.en.md ARCHITECTURE.md LICENSE docs models packaging qml src tests
 rpmbuild -ba --define "_topdir $work/rpm" --define "_smp_mflags -j${JOBS:-6}" "$root/packaging/alt-trans.spec"
 find "$work/rpm/RPMS" "$work/rpm/SRPMS" -name '*.rpm' -exec cp -t "$out" -- {} +
 (

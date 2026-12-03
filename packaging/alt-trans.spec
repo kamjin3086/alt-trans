@@ -44,7 +44,7 @@ clipboard translation, and screenshots.
 %files
 %license LICENSE
 %license %{_datadir}/licenses/alt-trans/*-LICENSE
-%doc README.md ARCHITECTURE.md
+%doc README.md README.en.md ARCHITECTURE.md docs
 %{_bindir}/alt-trans
 %{_libexecdir}/alt-trans
 %{_datadir}/applications/io.github.alttrans.desktop
