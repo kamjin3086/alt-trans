@@ -8,9 +8,40 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDateTime>
+#include <QHash>
 #include <QList>
 #include <QPair>
 #include <QVariantMap>
+
+namespace {
+// mutter expects the bracketed accelerator form that GNOME Settings writes, for
+// example "<Super><Shift>q". Settings text is friendlier ("Super+Shift+Q"), so
+// translate it before handing it to the portal.
+QString portalTrigger(const QString &accelerator) {
+    static const QHash<QString, QString> modifiers{
+        {QStringLiteral("CTRL"), QStringLiteral("<Control>")},
+        {QStringLiteral("CONTROL"), QStringLiteral("<Control>")},
+        {QStringLiteral("ALT"), QStringLiteral("<Alt>")},
+        {QStringLiteral("SHIFT"), QStringLiteral("<Shift>")},
+        {QStringLiteral("SUPER"), QStringLiteral("<Super>")},
+        {QStringLiteral("META"), QStringLiteral("<Super>")},
+        {QStringLiteral("WIN"), QStringLiteral("<Super>")},
+    };
+    QString prefix, key;
+    const auto tokens = accelerator.trimmed().toUpper().split(QLatin1Char('+'));
+    for (const auto &token : tokens) {
+        const auto part = token.trimmed();
+        if (part.isEmpty()) continue;
+        if (const auto it = modifiers.constFind(part); it != modifiers.constEnd()) {
+            prefix += *it;
+            continue;
+        }
+        if (!key.isEmpty()) return {};
+        key = part.toLower();
+    }
+    return prefix.isEmpty() || key.isEmpty() ? QString{} : prefix + key;
+}
+}  // namespace
 
 HotkeyService::HotkeyService(QObject *parent) : QObject(parent) {
     QDBusInterface portal(QStringLiteral("org.freedesktop.portal.Desktop"),
@@ -70,7 +101,8 @@ bool HotkeyService::registerApplicationIdentity() {
 }
 
 bool HotkeyService::registerShortcut(const QString &accelerator) {
-    m_shortcut = accelerator.toUpper().remove(QLatin1Char(' ')).replace(QStringLiteral("CONTROL"), QStringLiteral("CTRL"));
+    const auto trigger = portalTrigger(accelerator);
+    m_shortcut = trigger.isEmpty() ? accelerator.toUpper().remove(QLatin1Char(' ')) : trigger;
     if (!m_available) {
         emit error(QStringLiteral("GNOME GlobalShortcuts portal is unavailable; use the settings window to start a session."));
         return false;
@@ -117,7 +149,7 @@ void HotkeyService::bindSession(const QString &sessionPath) {
                 {QStringLiteral("preferred_trigger"), m_shortcut}
             }), qMakePair(QStringLiteral("translate-clipboard"), QVariantMap{
                 {QStringLiteral("description"), QStringLiteral("离线翻译剪贴板")},
-                {QStringLiteral("preferred_trigger"), QStringLiteral("CTRL+ALT+Y")}
+                {QStringLiteral("preferred_trigger"), QStringLiteral("<Super><Shift>w")}
             })}), QString(), QVariantMap{}), this);
     m_waitingForBind = true;
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {

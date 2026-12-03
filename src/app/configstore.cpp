@@ -81,11 +81,9 @@ void ConfigStore::resetDefaults() {
 
 void ConfigStore::setDefaultValues() {
     m_values = QJsonObject{
-#ifdef Q_OS_WIN
-        {"shortcut", QStringLiteral("Ctrl+Alt+T")},
-#else
-        {"shortcut", QStringLiteral("Ctrl+Alt+Q")},
-#endif
+        // One default everywhere: Super+Shift is free on GNOME, KDE and Windows,
+        // and Q/W sit under the left hand, unlike Ctrl+Alt+T.
+        {"shortcut", QStringLiteral("Super+Shift+Q")},
         {"defaultAction", QStringLiteral("translate")},
         {"targetLanguage", QStringLiteral("zh-Hans")},
         {"provider", QStringLiteral("offline")},

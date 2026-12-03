@@ -25,10 +25,10 @@ To upgrade, install the new package from Releases and restart Alt-Trans. The RPM
 ## Use Alt-Trans
 
 1. **Translate a screen region:** Press the capture shortcut and drag over the text. In offline mode, translations appear over the recognized text blocks by default. Choose **译文** (Translation) to read or copy the full result, or **原文** (Source) to check the OCR and correct it before translating again.
-2. **Translate the clipboard:** Copy the text first, then press `Ctrl+Alt+Y` or select **翻译剪贴板** (Translate clipboard) in Settings. Alt-Trans reads the clipboard only when you trigger this action; it does not watch for clipboard changes.
+2. **Translate the clipboard:** Copy the text first, then press `Super+Shift+W` or select **翻译剪贴板** (Translate clipboard) in Settings. Alt-Trans reads the clipboard only when you trigger this action; it does not watch for clipboard changes.
 3. **Adjust the result:** Offline screen translation defaults to body text only. Choose **全部文字** (All text) if a heading or short reply was filtered out. You can also switch between Simplified Chinese and English for the current result without taking another screenshot or running OCR again. Press `Esc` to close the overlay.
 
-GNOME's suggested default capture shortcut is `Ctrl+Alt+Q`; the Windows port defaults to `Ctrl+Alt+T`. The actual binding can differ if the system has saved another shortcut or another app already uses it. If the shortcut doesn't work, select **开始框选** (Start capture) in Settings.
+The default capture shortcut is `Super+Shift+Q` and clipboard translation is `Super+Shift+W`, on Linux and Windows alike; both keys sit under the left hand. The actual binding can differ if the system has saved another shortcut or another app already uses it. If the shortcut doesn't work, change it in Settings or select **开始框选** (Start capture) there.
 
 ## Languages and privacy
 

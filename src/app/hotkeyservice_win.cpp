@@ -6,6 +6,10 @@
 namespace {
 constexpr int captureId = 1;
 constexpr int clipboardId = 2;
+// Fixed companion shortcut for "translate the clipboard"; Q is the capture key,
+// W the text key, both reachable with the left hand alone.
+constexpr UINT clipboardModifiers = MOD_WIN | MOD_SHIFT | MOD_NOREPEAT;
+constexpr UINT clipboardKey = L'W';
 
 bool parseShortcut(const QString &shortcut, UINT &modifiers, UINT &key) {
     const auto tokens = shortcut.toUpper().split(u'+');
@@ -16,7 +20,8 @@ bool parseShortcut(const QString &shortcut, UINT &modifiers, UINT &key) {
         if (part == QStringLiteral("CTRL") || part == QStringLiteral("CONTROL")) modifiers |= MOD_CONTROL;
         else if (part == QStringLiteral("ALT")) modifiers |= MOD_ALT;
         else if (part == QStringLiteral("SHIFT")) modifiers |= MOD_SHIFT;
-        else if (part == QStringLiteral("WIN")) modifiers |= MOD_WIN;
+        else if (part == QStringLiteral("WIN") || part == QStringLiteral("META")
+                 || part == QStringLiteral("SUPER")) modifiers |= MOD_WIN;
         else if (key) return false;
         else if (part.size() == 1 && ((part.front() >= u'A' && part.front() <= u'Z') ||
                                      (part.front() >= u'0' && part.front() <= u'9'))) key = part.front().unicode();
@@ -46,13 +51,14 @@ bool HotkeyService::registerShortcut(const QString &accelerator) {
     const bool valid = parseShortcut(accelerator, modifiers, key);
     if (m_available) UnregisterHotKey(nullptr, captureId);
     m_available = valid && RegisterHotKey(nullptr, captureId, modifiers, key);
-    if (!m_clipboardRegistered) m_clipboardRegistered = RegisterHotKey(nullptr, clipboardId, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'Y');
+    if (!m_clipboardRegistered)
+        m_clipboardRegistered = RegisterHotKey(nullptr, clipboardId, clipboardModifiers, clipboardKey);
     emit availabilityChanged();
     if (!m_available) {
         emit error(valid ? QStringLiteral("框选快捷键已被占用，请修改快捷键或点击「开始框选」")
-                         : QStringLiteral("无效的框选快捷键，请使用 Ctrl+Alt+T 等组合键"));
+                         : QStringLiteral("无效的框选快捷键，请使用 Super+Shift+Q 等组合键"));
     } else if (!m_clipboardRegistered) {
-        emit error(QStringLiteral("Ctrl+Alt+Y 已被占用，仍可点击「翻译剪贴板」"));
+        emit error(QStringLiteral("Super+Shift+W 已被占用，仍可点击「翻译剪贴板」"));
     }
     return m_available;
 }
