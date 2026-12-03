@@ -11,6 +11,8 @@
 #include <QHash>
 #include <QList>
 #include <QPair>
+#include <QDBusArgument>
+#include <QMap>
 #include <QVariantMap>
 
 namespace {
@@ -141,16 +143,22 @@ void HotkeyService::bindSession(const QString &sessionPath) {
                           QStringLiteral("/org/freedesktop/portal/desktop"),
                           QStringLiteral("org.freedesktop.portal.GlobalShortcuts"),
                           QDBusConnection::sessionBus());
+    const QVariantMap activate{
+        {QStringLiteral("description"), QStringLiteral("打开 Alt-Trans")},
+        {QStringLiteral("preferred_trigger"), m_shortcut}
+    };
+    const QVariantMap clipboard{
+        {QStringLiteral("description"), QStringLiteral("离线翻译剪贴板")},
+        {QStringLiteral("preferred_trigger"), QStringLiteral("<Super><Shift>w")}
+    };
+    m_requestedTriggers = {{QStringLiteral("activate"), m_shortcut},
+                           {QStringLiteral("translate-clipboard"),
+                            clipboard.value(QStringLiteral("preferred_trigger")).toString()}};
     auto *watcher = new QDBusPendingCallWatcher(portal.asyncCall(
         QStringLiteral("BindShortcuts"), QDBusObjectPath(sessionPath),
-        QVariant::fromValue(QList<QPair<QString, QVariantMap>>{qMakePair(
-            QStringLiteral("activate"), QVariantMap{
-                {QStringLiteral("description"), QStringLiteral("打开 Alt-Trans")},
-                {QStringLiteral("preferred_trigger"), m_shortcut}
-            }), qMakePair(QStringLiteral("translate-clipboard"), QVariantMap{
-                {QStringLiteral("description"), QStringLiteral("离线翻译剪贴板")},
-                {QStringLiteral("preferred_trigger"), QStringLiteral("<Super><Shift>w")}
-            })}), QString(), QVariantMap{}), this);
+        QVariant::fromValue(QList<QPair<QString, QVariantMap>>{qMakePair(QStringLiteral("activate"), activate),
+                                                              qMakePair(QStringLiteral("translate-clipboard"), clipboard)}),
+        QString(), QVariantMap{}), this);
     m_waitingForBind = true;
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
         QDBusPendingReply<QDBusObjectPath> reply = *watcher;
@@ -193,6 +201,26 @@ void HotkeyService::onPortalResponse(uint response, const QVariantMap &results) 
         emit error(QStringLiteral("GNOME 拒绝了全局快捷键请求"));
         return;
     }
+    // GNOME only honours preferred_trigger for a shortcut id it has not seen before:
+    // rebinding an id it already stored keeps the old key and still answers 0. Say so
+    // instead of reporting a shortcut the user cannot press.
+    QMap<QString, QStringList> effective;
+    bool payloadReadable = false;
+    if (results.value(QStringLiteral("shortcuts")).canConvert<QDBusArgument>()) {
+        try {
+            auto arg = results.value(QStringLiteral("shortcuts")).value<QDBusArgument>();
+            arg >> effective;
+            payloadReadable = true;
+        } catch (const QDBusError &error) {
+            Q_UNUSED(error);
+        }
+    }
+    bool mismatch = false;
+    for (auto it = m_requestedTriggers.constBegin(); payloadReadable
+             && it != m_requestedTriggers.constEnd(); ++it) {
+        if (!effective.value(it.key()).contains(it.value().toString(), Qt::CaseInsensitive)) mismatch = true;
+    }
+    if (mismatch) emit error(QStringLiteral("GNOME 保留了原来的快捷键，请在系统设置的键盘快捷键中修改"));
     m_available = true;
     emit availabilityChanged();
 }

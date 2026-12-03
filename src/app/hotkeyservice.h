@@ -52,5 +52,6 @@ private:
     bool m_waitingForBind{false};
     QString m_shortcut;
     QString m_sessionPath;
+    QVariantMap m_requestedTriggers;
 #endif
 };

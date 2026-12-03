@@ -551,6 +551,17 @@ void AppController::openConfigFolder() {
     QDesktopServices::openUrl(QUrl::fromLocalFile(folder.absolutePath()));
 }
 
+void AppController::openSystemShortcutsSettings() {
+    // Once GNOME has stored a trigger for one of our shortcut ids only its own panel
+    // can change it, so hand the user over there. Windows binds hotkeys itself.
+#ifdef Q_OS_WIN
+    return;
+#else
+    if (!QProcess::startDetached(QStringLiteral("gnome-control-center"), {QStringLiteral("keyboard")}))
+        setStatus(QStringLiteral("未能打开系统键盘设置"));
+#endif
+}
+
 void AppController::installOfflineModel() {
     if (m_modelInstalled || m_modelProcess) return;
     const auto engine = enginePath();

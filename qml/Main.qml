@@ -123,6 +123,11 @@ ApplicationWindow {
                 onTriggered: controller.config.autoStart = checked
             }
             MenuItem { text: "打开配置文件夹"; onTriggered: controller.openConfigFolder() }
+            MenuItem {
+                visible: Qt.platform.os !== "windows"
+                text: "在系统设置中修改快捷键"
+                onTriggered: controller.openSystemShortcutsSettings()
+            }
         }
         Menu {
             title: "帮助"

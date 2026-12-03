@@ -99,6 +99,7 @@ public:
     Q_INVOKABLE void submitQuestion(const QString &question);
     Q_INVOKABLE void installOfflineModel();
     Q_INVOKABLE void openConfigFolder();
+    Q_INVOKABLE void openSystemShortcutsSettings();
     Q_INVOKABLE void cancelOfflineModelDownload();
     Q_INVOKABLE void removeOfflineModel();
     Q_INVOKABLE void testApiConnection();
