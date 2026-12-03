@@ -22,6 +22,19 @@
 #include <utility>
 
 namespace {
+QString formatBytes(qint64 bytes) {
+    if (bytes < 0) return QStringLiteral("未知");
+    static const QStringList units{QStringLiteral(" B"), QStringLiteral(" KiB"), QStringLiteral(" MiB"),
+                                  QStringLiteral(" GiB")};
+    double value = double(bytes);
+    int unit = 0;
+    while (value >= 1024.0 && unit + 1 < units.size()) {
+        value /= 1024.0;
+        ++unit;
+    }
+    return QStringLiteral("%1%2").arg(value, 0, 'f', unit == 0 ? 0 : 1).arg(units.at(unit));
+}
+
 QVariantList placedTranslations(const QJsonArray &blocks, const QImage &image) {
     QVariantList result;
     if (image.isNull()) return result;
@@ -61,6 +74,7 @@ AppController::AppController(QObject *parent)
     }
     if (m_screens.isEmpty()) m_screens << QStringLiteral("当前显示器");
     m_modelInstalled = offlineModelsPresent();
+    m_modelPartialBytes = partialDownloadBytes();
     if (m_config.offlineModelInstalled() != m_modelInstalled) m_config.setOfflineModelInstalled(m_modelInstalled);
     m_registeredShortcut = m_config.shortcut();
     m_localText.setKeepWarm(m_config.keepModelWarm());
@@ -95,9 +109,16 @@ void AppController::setOverlayOpen(bool value) {
     emit overlayOpenChanged();
 }
 
+void AppController::setSessionResumable(bool value) {
+    if (m_sessionResumable == value) return;
+    m_sessionResumable = value;
+    emit sessionResumableChanged();
+}
+
 void AppController::showOverlay() {
     if (m_overlayOpen) { cancelSession(); return; }
     if (m_clipboardMode) cancelSession();
+    setSessionResumable(false);
     if (m_capturePending) return;
 
     auto image = ScreenCapture::captureScreen(m_config.screenIndex());
@@ -162,8 +183,27 @@ void AppController::resetSelection() {
     setStatus(QStringLiteral("拖动框选，松手后%1").arg(actionLabel));
 }
 
+// Leave the overlay for the settings window without throwing the session away:
+// the capture, OCR blocks and translation all stay in the controller so the
+// result can be resumed from the main window.
+void AppController::showMainWindow() {
+    if (!m_overlayOpen || m_clipboardMode) return;
+    setSessionResumable(true);
+    // QML pins the window visible first, then the overlay closes. A background
+    // launch would otherwise drop straight back to Hidden.
+    emit mainWindowRequested();
+    setOverlayOpen(false);
+}
+
+void AppController::resumeOverlay() {
+    if (!m_sessionResumable || m_overlayOpen || m_clipboardMode) return;
+    setSessionResumable(false);
+    setOverlayOpen(true);
+}
+
 void AppController::cancelSession() {
     setOverlayOpen(false);
+    setSessionResumable(false);
     m_clipboardReadPending = false;
     if (m_clipboardMode) {
         m_clipboardMode = false;
@@ -176,6 +216,7 @@ void AppController::cancelSession() {
 void AppController::openClipboardTranslation() {
     if (m_capturePending) return;
     setOverlayOpen(false);
+    setSessionResumable(false);
     resetSelection();
     m_currentAction = QStringLiteral("translate");
     emit actionChanged();
@@ -472,6 +513,37 @@ bool AppController::offlineModelsPresent() const {
     return true;
 }
 
+qint64 AppController::partialDownloadBytes() const {
+    qint64 total = 0;
+    const QDir translation(QDir(offlineModelPath()).filePath(QStringLiteral("translation")));
+    for (const auto &pair : translation.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const QDir dir(translation.filePath(pair));
+        for (const auto &part : dir.entryList({QStringLiteral("*.part")}, QDir::Files)) {
+            const auto base = part.left(part.size() - sizeof(".part") + 1);
+            // A tail for a file that is already complete is stale, not resumable.
+            if (QFileInfo::exists(dir.filePath(base))) continue;
+            total += QFileInfo(dir.filePath(part)).size();
+        }
+    }
+    return total;
+}
+
+QString AppController::modelPartialText() const {
+    return m_modelPartialBytes > 0 ? formatBytes(m_modelPartialBytes) : QString();
+}
+
+// One line that says how far the download got, sized the way the user reads it.
+void AppController::updateModelDetail() {
+    if (m_modelBytesTotal <= 0) {
+        m_modelDetail = m_modelStage;
+        return;
+    }
+    m_modelDetail = QStringLiteral("%1 / %2（%3%）")
+                        .arg(formatBytes(m_modelBytesDone), formatBytes(m_modelBytesTotal))
+                        .arg(m_modelProgress);
+    if (!m_modelStage.isEmpty()) m_modelDetail += QStringLiteral(" · ") + m_modelStage;
+}
+
 void AppController::installOfflineModel() {
     if (m_modelInstalled || m_modelProcess) return;
     const auto engine = enginePath();
@@ -480,40 +552,90 @@ void AppController::installOfflineModel() {
         return;
     }
 
+    auto parseProgress = [this](const QByteArray &line) {
+        const auto document = QJsonDocument::fromJson(line);
+        if (!document.isObject()) return;
+        const auto object = document.object().value(QStringLiteral("download")).toObject();
+        if (object.isEmpty()) return;
+        const auto status = object.value(QStringLiteral("status")).toString();
+        if (status != QStringLiteral("downloading") && status != QStringLiteral("file")) return;
+        m_modelBytesDone = qint64(object.value(QStringLiteral("bytesDone")).toDouble());
+        const auto total = qint64(object.value(QStringLiteral("bytesTotal")).toDouble(-1));
+        if (total > 0) m_modelBytesTotal = total;
+        m_modelStage = QStringLiteral("%1/%2%3")
+                           .arg(object.value(QStringLiteral("pack")).toString(),
+                                object.value(QStringLiteral("file")).toString(),
+                                object.value(QStringLiteral("resumed")).toBool() ? QStringLiteral("（续传）")
+                                                                                : QString());
+        const int percent = m_modelBytesTotal > 0 ? int(m_modelBytesDone * 100 / m_modelBytesTotal) : m_modelProgress;
+        if (percent != m_modelProgress || status == QStringLiteral("file"))
+            m_modelProgress = qBound(0, percent, status == QStringLiteral("file") ? 100 : 99);
+        updateModelDetail();
+        emit modelChanged();
+    };
+    auto drainOutput = [this, parseProgress] {
+        if (!m_modelProcess) return;
+        m_modelOutput += m_modelProcess->readAll();
+        const auto lines = m_modelOutput.split('\n');
+        m_modelOutput.clear();
+        for (const auto &raw : lines) {
+            const auto line = raw.trimmed();
+            if (line.isEmpty()) continue;
+            if (line.startsWith('{')) {
+                parseProgress(line);
+                continue;
+            }
+            // Fallback for an engine built before --progress json existed.
+            static const QRegularExpression percent(QStringLiteral("^(\\d{1,3})%$"));
+            if (const auto match = percent.match(line); match.hasMatch()) {
+                m_modelProgress = qBound(0, match.captured(1).toInt(), 99);
+                updateModelDetail();
+                emit modelChanged();
+                continue;
+            }
+            m_modelProcess->setProperty("downloadOutput", QString::fromUtf8(line).right(240));
+        }
+    };
+
     QDir().mkpath(offlineModelPath());
-    m_modelProgress = 0;
-    emit modelChanged();
-    setStatus(QStringLiteral("正在下载并校验中英离线模型…"));
+    m_modelOutput.clear();
+    m_modelStage.clear();
+    m_modelPartialBytes = partialDownloadBytes();
+    m_modelBytesDone = m_modelPartialBytes;
+    if (m_modelBytesTotal > 0 && m_modelPartialBytes > 0) m_modelProgress = int(m_modelPartialBytes * 100 / m_modelBytesTotal);
+    else m_modelProgress = 0;
+    updateModelDetail();
+    setStatus(m_modelPartialBytes > 0 ? QStringLiteral("正在从已下载的部分继续…")
+                                      : QStringLiteral("正在下载并校验中英离线模型…"));
     m_modelProcess = new QProcess(this);
     m_modelProcess->setProcessChannelMode(QProcess::MergedChannels);
-    connect(m_modelProcess, &QProcess::readyRead, this, [this] {
-        const auto output = QString::fromUtf8(m_modelProcess->readAll()).trimmed();
-        if (!output.isEmpty()) m_modelProcess->setProperty("downloadOutput", output.right(240));
-        auto match = QRegularExpression(QStringLiteral("(\\d{1,3})%")).globalMatch(output);
-        int last = -1;
-        while (match.hasNext()) last = match.next().captured(1).toInt();
-        if (last >= 0) {
-            m_modelProgress = qBound(0, last, 99);
-            emit modelChanged();
-        }
-    });
+    connect(m_modelProcess, &QProcess::readyRead, this, drainOutput);
     connect(m_modelProcess, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
-            [this](int exitCode, QProcess::ExitStatus exitStatus) {
-        auto output = QString::fromUtf8(m_modelProcess->readAll()).trimmed();
-        if (output.isEmpty()) output = m_modelProcess->property("downloadOutput").toString();
+            [this, drainOutput, parseProgress](int exitCode, QProcess::ExitStatus exitStatus) {
+        const auto output = m_modelProcess->property("downloadOutput").toString();
+        drainOutput();
         const bool ok = exitStatus == QProcess::NormalExit && exitCode == 0 && offlineModelsPresent();
         auto *process = m_modelProcess;
         m_modelProcess = nullptr;
         if (process) process->deleteLater();
+        m_modelPartialBytes = partialDownloadBytes();
+        m_modelStage.clear();
         if (ok) {
             m_modelProgress = 100;
+            m_modelBytesDone = m_modelBytesTotal;
+            m_modelPartialBytes = 0;
+            m_modelDetail.clear();
             m_modelInstalled = true;
             m_config.setOfflineModelInstalled(true);
-            setStatus(QStringLiteral("中英离线模型已就绪"));
+            setStatus(QStringLiteral("中英离线模型已就绪（%1）").arg(formatBytes(m_modelBytesTotal)));
         } else {
-            m_modelProgress = 0;
-            setStatus(output.isEmpty() ? QStringLiteral("模型下载失败或文件不完整，可重试")
-                                       : QStringLiteral("模型下载失败：%1").arg(output.right(240)));
+            // Leave the bar where it stopped: the next attempt picks up from the partial file.
+            updateModelDetail();
+            const auto hint = m_modelPartialBytes > 0
+                ? QStringLiteral("，已保留 %1，点“继续下载”接着下").arg(formatBytes(m_modelPartialBytes))
+                : QString();
+            setStatus(QStringLiteral("下载失败：%1%2")
+                          .arg(output.isEmpty() ? QStringLiteral("网络中断或文件不完整") : output, hint));
         }
         emit modelChanged();
     });
@@ -523,7 +645,8 @@ void AppController::installOfflineModel() {
         setStatus(QStringLiteral("无法启动模型下载器，请重新安装应用"));
         emit modelChanged();
     });
-    m_modelProcess->start(engine, {QStringLiteral("--download"), QStringLiteral("--models"), offlineModelPath()});
+    m_modelProcess->start(engine, {QStringLiteral("--download"), QStringLiteral("--models"), offlineModelPath(),
+                                   QStringLiteral("--progress"), QStringLiteral("json")});
     emit modelChanged();
 }
 
@@ -535,9 +658,14 @@ void AppController::cancelOfflineModelDownload() {
     process->terminate();
     if (!process->waitForFinished(1000)) process->kill();
     process->deleteLater();
-    m_modelProgress = 0;
+    // The partial files stay on disk, so cancelling only drops the in-flight request.
+    m_modelPartialBytes = partialDownloadBytes();
+    m_modelStage.clear();
+    updateModelDetail();
     emit modelChanged();
-    setStatus(QStringLiteral("已取消模型下载；下次可继续使用缓存"));
+    setStatus(m_modelPartialBytes > 0
+                  ? QStringLiteral("下载已暂停；已保留 %1，点“继续下载”接着下").arg(formatBytes(m_modelPartialBytes))
+                  : QStringLiteral("已取消模型下载"));
 }
 
 void AppController::removeOfflineModel() {
@@ -547,6 +675,11 @@ void AppController::removeOfflineModel() {
     m_modelInstalled = false;
     m_config.setOfflineModelInstalled(false);
     m_modelProgress = 0;
+    m_modelBytesDone = 0;
+    m_modelBytesTotal = 0;
+    m_modelPartialBytes = 0;
+    m_modelDetail.clear();
+    m_modelStage.clear();
     emit modelChanged();
     setStatus(QStringLiteral("离线模型已移除"));
 }

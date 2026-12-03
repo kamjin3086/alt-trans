@@ -5,7 +5,11 @@ import QtQuick.Window
 
 ApplicationWindow {
     id: root
-    visibility: overlayMode ? Window.FullScreen : (launchInBackground ? Window.Hidden : Window.Windowed)
+    // Pinned stays true after the overlay hands the window back to the settings
+    // page, so a background launch does not hide the window the user just opened.
+    property bool pinnedSettings: false
+    visibility: overlayMode ? Window.FullScreen
+        : (pinnedSettings || !launchInBackground) ? Window.Windowed : Window.Hidden
     width: 760
     height: 540
     minimumWidth: 620
@@ -27,6 +31,10 @@ ApplicationWindow {
 
     Connections {
         target: controller
+        function onMainWindowRequested() {
+            root.pinnedSettings = true
+            Qt.callLater(function() { root.raise(); root.requestActivate() })
+        }
         function onClipboardReadRequested() {
             if (clipboardContent.item) clipboardContent.item.resetEditor()
             clipboardWindow.requestActivate()
@@ -79,17 +87,33 @@ ApplicationWindow {
         id: settingsComponent
         Rectangle {
             color: "#f5f7fb"
+            // Drag the window from the header band, the way a title bar works.
+            // Declared before the layout so it sits underneath: the buttons keep
+            // their own clicks, and Labels never take mouse events, so pressing
+            // the blank space or the product name starts a system move.
+            MouseArea {
+                anchors.left: settingsHeader.left; anchors.right: settingsHeader.right
+                anchors.top: settingsHeader.top; anchors.bottom: settingsHeader.bottom
+                anchors.leftMargin: -32; anchors.rightMargin: -32
+                anchors.topMargin: -32; anchors.bottomMargin: -12
+                acceptedButtons: Qt.LeftButton
+                // Returns false where the platform has no system move; the window
+                // keeps its own title bar there, so pressing simply does nothing.
+                onPressed: root.startSystemMove()
+            }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 32
                 spacing: 20
                 RowLayout {
+                    id: settingsHeader
                     Layout.fillWidth: true
                     ColumnLayout { Layout.fillWidth: true; spacing: 4
                         Label { text: "Alt-Trans"; font.pixelSize: 30; font.bold: true; color: "#151a24" }
                         Label { text: "快捷、安静、随时可用的屏幕助理"; color: "#687386"; font.pixelSize: 14 }
                     }
                     Button { text: "翻译剪贴板"; onClicked: controller.openClipboardTranslation() }
+                    Button { text: "返回翻译结果"; visible: controller.sessionResumable; onClicked: controller.resumeOverlay() }
                     Button { text: "开始框选"; highlighted: true; onClicked: controller.showOverlay() }
                 }
                 Rectangle { Layout.fillWidth: true; height: 1; color: "#dce1ea" }
@@ -184,15 +208,43 @@ ApplicationWindow {
                             }
                             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#d7e0e9" }
                             Label { text: "中英离线翻译包"; font.bold: true; color: "#202633" }
-                            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: controller.modelInstalled ? "模型文件已安装。备齐本地 OCR 与推理依赖后可断网使用。" : "首次使用需安装中英模型和本地 OCR / 推理依赖。"; color: "#687386" }
-                            ProgressBar { visible: controller.modelProgress > 0 && controller.modelProgress < 100; value: controller.modelProgress / 100; Layout.fillWidth: true }
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: controller.modelInstalled
+                                    ? "模型文件已安装（共 302 MiB）。备齐本地 OCR 与推理依赖后可断网使用。"
+                                    : "首次使用需安装中英模型（共 302 MiB）和本地 OCR / 推理依赖。下载中断后可以从已下载的部分继续。"
+                                color: "#687386"
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                visible: !controller.modelInstalled && (controller.modelBusy || controller.modelProgress > 0)
+                                ProgressBar { Layout.fillWidth: true; value: controller.modelProgress / 100 }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: controller.modelDetail
+                                    color: "#526478"
+                                    font.pixelSize: 12
+                                }
+                            }
                             RowLayout { Layout.fillWidth: true
                                 Button {
-                                    text: controller.modelBusy ? "取消下载" : (controller.modelInstalled ? "移除模型" : "下载模型")
+                                    text: controller.modelBusy ? "取消下载"
+                                        : controller.modelInstalled ? "移除模型"
+                                        : controller.modelPartial ? "继续下载" : "下载模型"
                                     enabled: !controller.modelInstalled || controller.modelBusy
                                     onClicked: controller.modelBusy ? controller.cancelOfflineModelDownload() : controller.installOfflineModel()
                                 }
-                                Label { Layout.fillWidth: true; text: "模型文件遵循各自上游许可"; color: "#96a0af"; font.pixelSize: 12 }
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    text: controller.modelBusy ? "取消后已下载的部分会保留"
+                                        : !controller.modelInstalled && controller.modelPartial ? "已保留 " + controller.modelPartialText + "，点“继续下载”接着下"
+                                        : "模型文件遵循各自上游许可"
+                                    color: "#96a0af"
+                                    font.pixelSize: 12
+                                }
                             }
                         }
                     }

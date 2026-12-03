@@ -18,7 +18,7 @@ To install the RPM from your downloads directory (version 0.2.0 shown):
 sudo dnf install ./alt-trans-0.2.0-1.fc44.x86_64.rpm
 ```
 
-Open Alt-Trans from your application menu, then choose **离线资源 → 下载模型** (Offline resources → Download models). The two translation packs total about **303 MiB** and are not bundled with the installer. When the download and verification are complete, you can translate offline. You don't need Python, pip, a virtual environment, or an API key. If the target machine can't connect to the internet, [copy an existing model directory](models/README.md).
+Open Alt-Trans from your application menu, then choose **离线资源 → 下载模型** (Offline resources → Download models). The two translation packs total about **302 MiB** and are not bundled with the installer. The download shows how many bytes are done, the total size, and a percentage. An interrupted, cancelled or stalled download keeps what it fetched: press **继续下载** (Continue download) to resume where it stopped, while files already complete are verified and skipped. Once the download and verification finish, you can translate offline. You don't need Python, pip, a virtual environment, or an API key. If the target machine can't connect to the internet, [copy an existing model directory](models/README.md).
 
 To upgrade, install the new package from Releases and restart Alt-Trans. The RPM does not overwrite user settings or models. If you previously installed Alt-Trans manually at `/usr/local/bin/alt-trans`, move that executable aside so it doesn't take precedence.
 

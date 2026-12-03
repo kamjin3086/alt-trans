@@ -417,6 +417,12 @@ Item {
                         MenuItem { text: "复制截图"; onTriggered: controller.copyImage() }
                         MenuItem { text: "保存原图"; onTriggered: controller.saveOriginal() }
                         MenuItem { text: "截图小窗"; onTriggered: controller.openSnapshotWindow() }
+                        MenuSeparator {}
+                        MenuItem {
+                            objectName: "selectionOpenMain"
+                            text: "打开主界面"
+                            onTriggered: controller.showMainWindow()
+                        }
                     }
                 }
                 ActionButton {

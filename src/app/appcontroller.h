@@ -18,6 +18,7 @@ class QProcess;
 class AppController final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool overlayOpen READ overlayOpen NOTIFY overlayOpenChanged)
+    Q_PROPERTY(bool sessionResumable READ sessionResumable NOTIFY sessionResumableChanged)
     Q_PROPERTY(bool clipboardMode READ clipboardMode NOTIFY clipboardModeChanged)
     Q_PROPERTY(bool selectionReady READ selectionReady NOTIFY selectionChanged)
     Q_PROPERTY(bool processing READ processing NOTIFY processingChanged)
@@ -36,6 +37,9 @@ class AppController final : public QObject {
     Q_PROPERTY(QString currentAction READ currentAction NOTIFY actionChanged)
     Q_PROPERTY(bool modelInstalled READ modelInstalled NOTIFY modelChanged)
     Q_PROPERTY(int modelProgress READ modelProgress NOTIFY modelChanged)
+    Q_PROPERTY(QString modelDetail READ modelDetail NOTIFY modelChanged)
+    Q_PROPERTY(bool modelPartial READ modelPartial NOTIFY modelChanged)
+    Q_PROPERTY(QString modelPartialText READ modelPartialText NOTIFY modelChanged)
     Q_PROPERTY(bool modelBusy READ modelBusy NOTIFY modelChanged)
     Q_PROPERTY(QStringList screens READ screens NOTIFY screensChanged)
     Q_PROPERTY(ConfigStore* config READ config CONSTANT)
@@ -44,6 +48,7 @@ public:
     explicit AppController(QObject *parent = nullptr);
 
     bool overlayOpen() const { return m_overlayOpen; }
+    bool sessionResumable() const { return m_sessionResumable; }
     bool clipboardMode() const { return m_clipboardMode; }
     bool selectionReady() const { return m_selectionReady; }
     bool processing() const { return m_processing; }
@@ -64,11 +69,16 @@ public:
     QString currentAction() const { return m_currentAction; }
     bool modelInstalled() const { return m_modelInstalled; }
     int modelProgress() const { return m_modelProgress; }
+    QString modelDetail() const { return m_modelDetail; }
+    bool modelPartial() const { return m_modelPartialBytes > 0; }
+    QString modelPartialText() const;
     bool modelBusy() const { return m_modelProcess != nullptr; }
     QStringList screens() const { return m_screens; }
     ConfigStore *config() { return &m_config; }
 
     Q_INVOKABLE void showOverlay();
+    Q_INVOKABLE void showMainWindow();
+    Q_INVOKABLE void resumeOverlay();
     Q_INVOKABLE void cancelSession();
     Q_INVOKABLE void reselect();
     Q_INVOKABLE void openClipboardTranslation();
@@ -94,6 +104,8 @@ public:
 
 signals:
     void overlayOpenChanged();
+    void sessionResumableChanged();
+    void mainWindowRequested();
     void overlayScreenRequested(int index);
     void clipboardModeChanged();
     void clipboardReadRequested();
@@ -118,6 +130,7 @@ private slots:
 private:
     void setStatus(const QString &text);
     void setOverlayOpen(bool value);
+    void setSessionResumable(bool value);
     void openOverlayWithImage(QImage image);
     void resetSelection();
     QString picturesPath(const QString &suffix) const;
@@ -127,6 +140,8 @@ private:
     void cancelSelectionText();
     QString enginePath() const;
     bool offlineModelsPresent() const;
+    qint64 partialDownloadBytes() const;
+    void updateModelDetail();
 
     ConfigStore m_config;
     HotkeyService m_hotkey;
@@ -137,6 +152,7 @@ private:
     QRect m_captureRect;
     QRectF m_selection;
     bool m_overlayOpen{false};
+    bool m_sessionResumable{false};
     bool m_clipboardMode{false};
     bool m_clipboardReadPending{false};
     bool m_selectionReady{false};
@@ -155,6 +171,12 @@ private:
     QString m_currentAction{QStringLiteral("translate")};
     bool m_modelInstalled{false};
     int m_modelProgress{0};
+    qint64 m_modelBytesDone{0};
+    qint64 m_modelBytesTotal{0};
+    qint64 m_modelPartialBytes{0};
+    QString m_modelDetail;
+    QString m_modelStage;
+    QByteArray m_modelOutput;
     quint64 m_imageVersion{0};
     bool m_capturePending{false};
     QString m_registeredShortcut;

@@ -37,6 +37,8 @@ Item {
         function copyOriginal() { copied = "source" }
         function copyTranslated() { copied = "translation" }
         function reselect() { selectionReady = false }
+        property bool mainWindowRequested: false
+        function showMainWindow() { mainWindowRequested = true }
     }
 
     Alt.SelectionOverlay { id: overlay; anchors.fill: parent; controller: controller }
@@ -70,6 +72,19 @@ Item {
             compare(text.text, controller.translatedText)
             mouseClick(findChild(overlay, "selectionReselect"))
             verify(!findChild(overlay, "selectionResultPanel").visible)
+        }
+
+        function test_openMainWindowEntry() {
+            controller.selectionReady = true
+            controller.mainWindowRequested = false
+            mouseClick(findChild(overlay, "selectionMore"))
+            const entry = findChild(overlay, "selectionOpenMain")
+            verify(!!entry)
+            compare(entry.text, "打开主界面")
+            tryCompare(entry, "visible", true)
+            mouseClick(entry)
+            verify(controller.mainWindowRequested)
+            controller.mainWindowRequested = false
         }
 
         function test_clipboardEditor() {
