@@ -1,5 +1,5 @@
 Name:           alt-trans
-Version:        0.2.0
+Version:        0.2.1
 Release:        1%{?dist}
 Summary:        Lightweight Wayland screen translation assistant
 License:        MIT AND Apache-2.0 AND BSD-3-Clause

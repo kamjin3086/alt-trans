@@ -1,6 +1,10 @@
 param([Parameter(Mandatory)][string]$InstallDirectory)
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Console]::OutputEncoding = $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+# Don't allow the development Qt or vcpkg installations to mask missing DLLs.
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+$env:QT_PLUGIN_PATH = ''
+$env:QML_IMPORT_PATH = ''
 $engine = Join-Path $InstallDirectory 'alt-trans-engine.exe'
 $models = Join-Path $env:RUNNER_TEMP 'alt-trans-test-models'
 for ($attempt = 1; $attempt -le 3; $attempt++) {
