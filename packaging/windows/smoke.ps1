@@ -1,3 +1,7 @@
+# Installed-app check. Run manually after installing the Windows package:
+#   packaging/windows/smoke.ps1 -InstallDirectory 'C:\Path\To\Alt-Trans'
+# The CI workflow builds and hashes the installer but does not run this, so a
+# hung engine cannot stall a release build.
 param([Parameter(Mandatory)][string]$InstallDirectory)
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Console]::OutputEncoding = $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
