@@ -51,7 +51,7 @@ jobs:
         run: |
           cmake -S . -B build -G 'Visual Studio 17 2022' -A x64 `
             -DCMAKE_TOOLCHAIN_FILE="$pwd/vendor/vcpkg/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=$env:VCPKG_TRIPLET -DALTRANS_CT2_SOURCE_DIR="$pwd/vendor/ct2" `
+            "-DVCPKG_TARGET_TRIPLET=$env:VCPKG_TRIPLET" -DALTRANS_CT2_SOURCE_DIR="$pwd/vendor/ct2" `
             -DVCPKG_OVERLAY_TRIPLETS="$pwd/packaging/windows/triplets"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build build --config Release --parallel 4
