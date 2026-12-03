@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Alt-Trans
+Comment=快捷键全屏选区翻译与屏幕助理
+Exec=alt-trans
+Icon=io.github.alttrans
+Terminal=false
+Type=Application
+Categories=Utility;Accessibility;
+StartupNotify=true

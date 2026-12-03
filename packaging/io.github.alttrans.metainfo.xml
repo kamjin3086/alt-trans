@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.alttrans</id>
+  <name>Alt-Trans</name>
+  <summary>快捷键全屏选区翻译与屏幕助理</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description><p>框选屏幕区域或复制文字，离线翻译中英文，也可以提取文字和保存截图。</p></description>
+  <launchable type="desktop-id">io.github.alttrans.desktop</launchable>
+</component>

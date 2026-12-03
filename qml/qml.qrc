@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/qt/qml/AltTrans">
+    <file alias="Main.qml">Main.qml</file>
+    <file alias="SelectionOverlay.qml">SelectionOverlay.qml</file>
+  </qresource>
+</RCC>

@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/alt-trans">
+    <file>catalog.json</file>
+  </qresource>
+</RCC>

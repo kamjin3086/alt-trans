@@ -1,0 +1,57 @@
+Name:           alt-trans
+Version:        0.2.0
+Release:        1%{?dist}
+Summary:        Lightweight Wayland screen translation assistant
+License:        MIT AND Apache-2.0 AND BSD-3-Clause
+Source0:        %{name}-%{version}.tar.gz
+Source1:        ctranslate2-4.8.1.tar.gz
+Provides:       bundled(ctranslate2) = 4.8.1
+Provides:       bundled(cpu_features)
+Provides:       bundled(spdlog)
+Provides:       bundled(ruy)
+Provides:       bundled(cpuinfo)
+
+BuildRequires:  cmake
+BuildRequires:  gcc-c++
+BuildRequires:  qt6-qtbase-devel
+BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  pkgconfig(tesseract)
+BuildRequires:  pkgconfig(lept)
+BuildRequires:  pkgconfig(sentencepiece)
+Requires:       libsecret
+Requires:       qt6-qtwayland
+Requires:       qt6-qtdeclarative
+Requires:       tesseract-langpack-eng
+Requires:       tesseract-langpack-chi_sim
+
+%description
+Global shortcut driven screen selection assistant for translation, OCR,
+clipboard translation, and screenshots.
+
+%prep
+%autosetup -a 1
+
+%build
+%cmake -DCMAKE_BUILD_TYPE=Release -DALTRANS_CT2_SOURCE_DIR="$PWD/ctranslate2-4.8.1"
+%cmake_build
+
+%install
+%cmake_install
+
+%check
+%ctest
+
+%files
+%license LICENSE
+%license %{_datadir}/licenses/alt-trans/*-LICENSE
+%doc README.md ARCHITECTURE.md
+%{_bindir}/alt-trans
+%{_libexecdir}/alt-trans
+%{_datadir}/applications/io.github.alttrans.desktop
+%{_datadir}/metainfo/io.github.alttrans.metainfo.xml
+%{_datadir}/icons/hicolor/scalable/apps/io.github.alttrans.svg
+%{_datadir}/alt-trans
+
+%changelog
+* Sat Sep 12 2026 Alt-Trans contributors - 0.1.0-1
+- Initial Fedora package.

@@ -1,0 +1,6 @@
+/build/
+/dist/
+.cache/
+*.user
+*.swp
+__pycache__/

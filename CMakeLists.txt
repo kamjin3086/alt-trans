@@ -1,0 +1,98 @@
+cmake_minimum_required(VERSION 3.25)
+project(alt-trans VERSION 0.2.0 LANGUAGES CXX)
+
+include(GNUInstallDirs)
+set(ALTRANS_CT2_SOURCE_DIR "" CACHE PATH "CTranslate2 source with CPU submodules (see packaging/build-rpm.sh)")
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_AUTOMOC OFF)
+set(CMAKE_AUTORCC OFF)
+set(CMAKE_AUTOUIC OFF)
+
+option(ALTRANS_BUILD_APP "Build the Qt desktop application when Qt 6 is available" ON)
+
+add_library(alttrans-core STATIC
+    src/core/text_layout.cpp
+)
+target_include_directories(alttrans-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+add_executable(alt-trans-core-smoke tests/core_smoke.cpp)
+target_link_libraries(alt-trans-core-smoke PRIVATE alttrans-core)
+
+if(ALTRANS_BUILD_APP)
+    find_package(Qt6 6.5 COMPONENTS Core Gui Qml Quick Network DBus QUIET)
+    if(Qt6_FOUND)
+        set(CMAKE_AUTOMOC ON)
+        set(CMAKE_AUTORCC ON)
+        set(CMAKE_AUTOUIC ON)
+        qt_add_executable(alt-trans
+            src/main.cpp
+            src/app/appcontroller.cpp
+            src/app/appcontroller.h
+            src/app/configstore.cpp
+            src/app/configstore.h
+            src/app/hotkeyservice.cpp
+            src/app/hotkeyservice.h
+            src/app/localtextworker.cpp
+            src/app/localtextworker.h
+            src/app/screencapture.cpp
+            src/app/screencapture.h
+            src/app/translationservice.cpp
+            src/app/translationservice.h
+            qml/qml.qrc
+        )
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(TESSERACT REQUIRED IMPORTED_TARGET tesseract lept)
+        pkg_check_modules(SENTENCEPIECE REQUIRED IMPORTED_TARGET sentencepiece)
+        if(NOT EXISTS "${ALTRANS_CT2_SOURCE_DIR}/CMakeLists.txt")
+            message(FATAL_ERROR "Set ALTRANS_CT2_SOURCE_DIR to the pinned CTranslate2 source (see README.md)")
+        endif()
+        block()
+            set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+            set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+            set(CMAKE_POLICY_DEFAULT_CMP0126 NEW)
+            set(WITH_MKL OFF)
+            set(WITH_RUY ON)
+            set(OPENMP_RUNTIME COMP)
+            set(BUILD_CLI OFF)
+            set(BUILD_SHARED_LIBS OFF)
+            add_subdirectory("${ALTRANS_CT2_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/ct2" EXCLUDE_FROM_ALL)
+        endblock()
+        add_executable(alt-trans-engine src/engine/main.cpp src/engine/models.cpp src/engine/ocr.cpp
+            src/engine/inference.cpp models/catalog.qrc)
+        target_link_libraries(alt-trans-engine PRIVATE Qt6::Core Qt6::Network
+            PkgConfig::TESSERACT PkgConfig::SENTENCEPIECE ctranslate2)
+        add_dependencies(alt-trans alt-trans-engine)
+        add_executable(alt-trans-local-worker-smoke tests/local_text_worker_smoke.cpp src/app/localtextworker.cpp)
+        target_include_directories(alt-trans-local-worker-smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_link_libraries(alt-trans-local-worker-smoke PRIVATE Qt6::Core)
+        add_test(NAME alt-trans-local-worker-smoke COMMAND alt-trans-local-worker-smoke)
+        target_include_directories(alt-trans PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_link_libraries(alt-trans PRIVATE
+            Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Network Qt6::DBus
+            alttrans-core
+        )
+        target_compile_definitions(alt-trans PRIVATE
+            ALTRANS_VERSION="${PROJECT_VERSION}"
+            ALTRANS_ENGINE_INSTALL_DIR="${CMAKE_INSTALL_FULL_LIBEXECDIR}/alt-trans"
+        )
+        install(TARGETS alt-trans RUNTIME DESTINATION bin)
+        install(FILES packaging/io.github.alttrans.desktop DESTINATION share/applications)
+        install(FILES packaging/io.github.alttrans.metainfo.xml DESTINATION share/metainfo)
+        install(TARGETS alt-trans-engine RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/alt-trans)
+        install(FILES "${ALTRANS_CT2_SOURCE_DIR}/LICENSE" DESTINATION share/licenses/alt-trans RENAME CTranslate2-LICENSE)
+        foreach(dep IN ITEMS cpu_features spdlog ruy ruy/third_party/cpuinfo)
+            string(REPLACE "/" "-" notice "${dep}")
+            install(FILES "${ALTRANS_CT2_SOURCE_DIR}/third_party/${dep}/LICENSE" DESTINATION share/licenses/alt-trans RENAME "${notice}-LICENSE")
+        endforeach()
+        install(FILES models/README.md DESTINATION share/alt-trans/models)
+        install(FILES packaging/io.github.alttrans.svg DESTINATION share/icons/hicolor/scalable/apps)
+    else()
+        message(STATUS "Qt 6 development files not found; building core smoke target only")
+    endif()
+endif()
+
+enable_testing()
+add_test(NAME alt-trans-core-smoke COMMAND alt-trans-core-smoke)
