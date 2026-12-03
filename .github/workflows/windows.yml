@@ -12,7 +12,10 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
-    timeout-minutes: 45
+    # Most of the wall time is vcpkg compiling 16 C++ dependencies from source
+    # (Tesseract, Leptonica, protobuf, absl, SentencePiece) plus CTranslate2, not
+    # our own small targets. A cold run needs well over 45 minutes.
+    timeout-minutes: 120
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
       VCPKG_TRIPLET: x64-windows-release
@@ -25,7 +28,8 @@ jobs:
           version: '6.8.3'
           arch: win64_msvc2022_64
           cache: true
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: vcpkg-cache
         with:
           path: .vcpkg-cache
           key: vcpkg-windows-${{ env.VCPKG_TRIPLET }}-${{ hashFiles('vcpkg.json') }}
@@ -58,6 +62,14 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ctest --test-dir build --build-config Release --output-on-failure
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      # Save the compiled dependency binaries as soon as they exist. The plain
+      # cache action only saves in a post step, which is skipped when a later step
+      # fails or the job times out - that is how a cold build gets repeated.
+      - uses: actions/cache/save@v4
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-windows-${{ env.VCPKG_TRIPLET }}-${{ hashFiles('vcpkg.json') }}
       - name: Stage application and bundled dependencies
         shell: pwsh
         run: |
