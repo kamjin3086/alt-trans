@@ -15,12 +15,175 @@ ApplicationWindow {
     minimumWidth: 620
     minimumHeight: 440
     title: "Alt-Trans 屏幕助理"
+    // Going fullscreen and back leaves a captionless window behind on Windows, so
+    // state the frame hints for each mode instead of relying on the default flags.
+    flags: overlayMode ? Qt.Window | Qt.FramelessWindowHint
+        : Qt.Window | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowMinimizeButtonHint
+        | Qt.WindowMaximizeButtonHint | Qt.WindowCloseButtonHint
     color: overlayMode ? "#111318" : "#f5f7fb"
     readonly property var appController: controller
     property bool overlayMode: controller.overlayOpen
+    // The overlay jumps the window to the capture screen's corner; remember where
+    // the settings page was so it can go back after the result panel closes.
+    property rect windowedGeometry: Qt.rect(0, 0, 0, 0)
+    property bool hadWindowedGeometry: false
+    onOverlayModeChanged: {
+        if (overlayMode) {
+            if (root.visibility !== Window.FullScreen && root.visible) {
+                root.windowedGeometry = Qt.rect(root.x, root.y, root.width, root.height)
+                root.hadWindowedGeometry = true
+            }
+            return
+        }
+        Qt.callLater(function() {
+            if (!root.pinnedSettings) return
+            if (root.hadWindowedGeometry && root.windowedGeometry.width > 0) {
+                root.width = root.windowedGeometry.width
+                root.height = root.windowedGeometry.height
+                root.x = root.windowedGeometry.x
+                root.y = root.windowedGeometry.y
+            } else {
+                root.centerOnScreen()
+            }
+        })
+    }
+
+    function centerOnScreen() {
+        const target = root.screen ? root.screen.geometry : Qt.rect(0, 0, Screen.width, Screen.height)
+        root.x = Math.round(target.x + (target.width - root.width) / 2)
+        root.y = Math.round(target.y + (target.height - root.height) / 2)
+    }
     onVisibilityChanged: {
         if (root.visibility === Window.FullScreen)
             Qt.callLater(function() { if (root.overlayMode) root.requestActivate() })
+    }
+
+    menuBar: MenuBar {
+        // The overlay draws the screenshot into the window's content area; a visible
+        // menu bar would shrink it and shift every in-place translation.
+        visible: !root.overlayMode
+        Menu {
+            title: "会话"
+            MenuItem { text: "开始框选"; onTriggered: controller.showOverlay() }
+            MenuItem { text: "翻译剪贴板"; onTriggered: controller.openClipboardTranslation() }
+            MenuItem {
+                visible: controller.sessionResumable
+                text: "返回翻译结果"
+                onTriggered: controller.resumeOverlay()
+            }
+            MenuSeparator {}
+            MenuItem { text: "把窗口移回屏幕中间"; onTriggered: root.centerOnScreen() }
+            MenuItem { text: "关闭窗口"; onTriggered: root.close() }
+            MenuItem { text: "退出 Alt-Trans"; onTriggered: Qt.quit() }
+        }
+        Menu {
+            title: "选项"
+            Menu {
+                title: "目标语言"
+                MenuItem {
+                    text: "简体中文"
+                    checkable: true
+                    checked: controller.config.targetLanguage === "zh-Hans"
+                    onTriggered: controller.config.targetLanguage = "zh-Hans"
+                }
+                MenuItem {
+                    text: "English"
+                    checkable: true
+                    checked: controller.config.targetLanguage === "en"
+                    onTriggered: controller.config.targetLanguage = "en"
+                }
+            }
+            Menu {
+                title: "翻译源"
+                MenuItem {
+                    text: "离线模型"
+                    checkable: true
+                    checked: controller.config.provider === "offline"
+                    onTriggered: controller.config.provider = "offline"
+                }
+                MenuItem {
+                    text: "OpenAI 兼容 API"
+                    checkable: true
+                    checked: controller.config.provider === "openai"
+                    onTriggered: controller.config.provider = "openai"
+                }
+            }
+            MenuSeparator {}
+            MenuItem {
+                text: "保留最近使用的模型"
+                checkable: true
+                checked: controller.config.keepModelWarm
+                onTriggered: controller.config.keepModelWarm = checked
+            }
+            MenuItem {
+                visible: Qt.platform.os !== "windows"
+                text: "登录时启动"
+                checkable: true
+                checked: controller.config.autoStart
+                onTriggered: controller.config.autoStart = checked
+            }
+            MenuItem { text: "打开配置文件夹"; onTriggered: controller.openConfigFolder() }
+        }
+        Menu {
+            title: "帮助"
+            MenuItem { text: "快捷键说明"; onTriggered: shortcutDialog.open() }
+            MenuItem { text: "关于 Alt-Trans"; onTriggered: aboutDialog.open() }
+            MenuItem {
+                text: "GitHub 发布页"
+                onTriggered: Qt.openUrlExternally("https://github.com/kamjin3086/alt-trans/releases")
+            }
+        }
+    }
+
+    Dialog {
+        id: aboutDialog
+        title: "关于 Alt-Trans"
+        modal: true
+        standardButtons: Dialog.Close
+        anchors.centerIn: Overlay.overlay
+        ColumnLayout {
+            spacing: 6
+            Label { text: "Alt-Trans " + Qt.application.version; font.bold: true; font.pixelSize: 18 }
+            Label { text: "离线中英屏幕翻译"; color: "#526478" }
+            Label {
+                Layout.topMargin: 10
+                Layout.preferredWidth: 360
+                wrapMode: Text.Wrap
+                text: "截图、文字识别与翻译全部在本机完成；默认离线模式不上传截图或文字。"
+            }
+            Label {
+                Layout.preferredWidth: 360
+                wrapMode: Text.Wrap
+                color: "#526478"
+                text: "源码采用 MIT 许可证；内置第三方库与下载的模型遵循各自上游条款。"
+            }
+            Label {
+                text: '<a href="https://github.com/kamjin3086/alt-trans">github.com/kamjin3086/alt-trans</a>'
+                onLinkActivated: Qt.openUrlExternally(link)
+            }
+        }
+    }
+
+    Dialog {
+        id: shortcutDialog
+        title: "快捷键"
+        modal: true
+        standardButtons: Dialog.Close
+        anchors.centerIn: Overlay.overlay
+        GridLayout {
+            columns: 2
+            columnSpacing: 18
+            rowSpacing: 8
+            Label { text: controller.config.shortcut; font.bold: true }
+            Label {
+                text: Qt.platform.os === "windows" ? "打开框选（本应用注册，可在下方修改）"
+                    : "打开框选（由 GNOME 系统快捷键托管）"
+            }
+            Label { text: "Super+Shift+W"; font.bold: true }
+            Label { text: "翻译剪贴板内容" }
+            Label { text: "Esc"; font.bold: true }
+            Label { text: "关闭框选蒙版" }
+        }
     }
 
     Shortcut {
@@ -133,7 +296,7 @@ ApplicationWindow {
                             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                             columns: 2; columnSpacing: 18; rowSpacing: 14
                             Label { text: "快捷键"; color: "#5e6879" }
-                            TextField { Layout.fillWidth: true; text: controller.config.shortcut; onEditingFinished: controller.config.shortcut = text; placeholderText: "Ctrl+Alt+Q" }
+                            TextField { Layout.fillWidth: true; text: controller.config.shortcut; onEditingFinished: controller.config.shortcut = text; placeholderText: "Super+Shift+Q" }
                             Label { text: "默认动作"; color: "#5e6879" }
                             ComboBox {
                                 Layout.fillWidth: true

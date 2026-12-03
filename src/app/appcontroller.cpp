@@ -5,6 +5,7 @@
 #include <QClipboard>
 #include <QColor>
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -17,6 +18,7 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUrl>
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -542,6 +544,11 @@ void AppController::updateModelDetail() {
                         .arg(formatBytes(m_modelBytesDone), formatBytes(m_modelBytesTotal))
                         .arg(m_modelProgress);
     if (!m_modelStage.isEmpty()) m_modelDetail += QStringLiteral(" · ") + m_modelStage;
+}
+
+void AppController::openConfigFolder() {
+    const auto folder = QFileInfo(m_config.configPath()).absoluteDir();
+    QDesktopServices::openUrl(QUrl::fromLocalFile(folder.absolutePath()));
 }
 
 void AppController::installOfflineModel() {

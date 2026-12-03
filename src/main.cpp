@@ -69,6 +69,7 @@ int main(int argc, char *argv[]) {
     qputenv("QT_WAYLAND_APP_ID", QByteArrayLiteral("io.github.alttrans"));
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Alt-Trans"));
+    app.setApplicationVersion(QStringLiteral(ALTRANS_VERSION));
     app.setOrganizationDomain(QStringLiteral("io.github.alttrans"));
     app.setDesktopFileName(QStringLiteral("io.github.alttrans"));
 
