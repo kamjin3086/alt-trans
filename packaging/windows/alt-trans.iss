@@ -1,4 +1,6 @@
-#define MyVersion "0.2.1"
+#ifndef MyVersion
+  #define MyVersion "0.2.2"
+#endif
 #ifndef StageDir
   #error StageDir is required
 #endif

@@ -1,5 +1,5 @@
 Name:           alt-trans
-Version:        0.2.1
+Version:        0.2.2
 Release:        1%{?dist}
 Summary:        Lightweight Wayland screen translation assistant
 License:        MIT AND Apache-2.0 AND BSD-3-Clause
@@ -53,5 +53,11 @@ clipboard translation, and screenshots.
 %{_datadir}/alt-trans
 
 %changelog
+* Thu Dec 03 2026 Alt-Trans contributors - 0.2.2-1
+- Resume interrupted model downloads, report sizes and progress,
+  and raise the transfer stall timeout with automatic retries.
+- Add a main-window entry in the result panel and drag the settings window
+  from its header.
+
 * Sat Sep 12 2026 Alt-Trans contributors - 0.1.0-1
 - Initial Fedora package.
