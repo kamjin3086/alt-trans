@@ -1,5 +1,5 @@
 Name:           alt-trans
-Version:        0.2.2
+Version:        0.2.3
 Release:        1%{?dist}
 Summary:        Lightweight Wayland screen translation assistant
 License:        MIT AND Apache-2.0 AND BSD-3-Clause
@@ -53,6 +53,13 @@ clipboard translation, and screenshots.
 %{_datadir}/alt-trans
 
 %changelog
+* Thu Dec 03 2026 Alt-Trans contributors - 0.2.3-1
+- Add a menu bar with session commands, language and provider
+  switching, a shortcut list and an about box, and restore the
+  settings window position after the overlay closes.
+- Default shortcuts are now Super+Shift+Q (capture) and
+  Super+Shift+W (clipboard), which no other desktop binds.
+
 * Thu Dec 03 2026 Alt-Trans contributors - 0.2.2-1
 - Resume interrupted model downloads, report sizes and progress,
   and raise the transfer stall timeout with automatic retries.
