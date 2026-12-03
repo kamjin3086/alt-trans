@@ -94,6 +94,7 @@ public:
 
 signals:
     void overlayOpenChanged();
+    void overlayScreenRequested(int index);
     void clipboardModeChanged();
     void clipboardReadRequested();
     void selectionChanged();

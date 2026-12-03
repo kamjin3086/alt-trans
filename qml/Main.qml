@@ -128,8 +128,8 @@ ApplicationWindow {
                             }
                             Label { text: "采集屏幕"; color: "#5e6879" }
                             ComboBox { Layout.fillWidth: true; model: controller.screens; currentIndex: controller.config.screenIndex; onActivated: controller.config.screenIndex = currentIndex }
-                            Label { text: "登录时启动"; color: "#5e6879" }
-                            Switch { checked: controller.config.autoStart; onToggled: controller.config.autoStart = checked }
+                            Label { visible: Qt.platform.os !== "windows"; text: "登录时启动"; color: "#5e6879" }
+                            Switch { visible: Qt.platform.os !== "windows"; checked: controller.config.autoStart; onToggled: controller.config.autoStart = checked }
                         }
                     }
                     Item {
@@ -199,7 +199,7 @@ ApplicationWindow {
                 }
                 RowLayout { Layout.fillWidth: true; Layout.alignment: Qt.AlignBottom
                     Label { Layout.fillWidth: true; text: controller.statusText; color: "#687386"; elide: Text.ElideRight }
-                    Label { text: "后台快捷键由 GNOME 权限管理"; color: "#96a0af"; font.pixelSize: 12 }
+                    Label { text: Qt.platform.os === "windows" ? "使用快捷键时请保持应用运行" : "后台快捷键由 GNOME 权限管理"; color: "#96a0af"; font.pixelSize: 12 }
                 }
             }
         }

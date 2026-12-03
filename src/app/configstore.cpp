@@ -81,7 +81,11 @@ void ConfigStore::resetDefaults() {
 
 void ConfigStore::setDefaultValues() {
     m_values = QJsonObject{
+#ifdef Q_OS_WIN
+        {"shortcut", QStringLiteral("Ctrl+Alt+T")},
+#else
         {"shortcut", QStringLiteral("Ctrl+Alt+Q")},
+#endif
         {"defaultAction", QStringLiteral("translate")},
         {"targetLanguage", QStringLiteral("zh-Hans")},
         {"provider", QStringLiteral("offline")},
@@ -123,6 +127,7 @@ void ConfigStore::save() {
 }
 
 void ConfigStore::syncAutostart() const {
+#ifndef Q_OS_WIN
     const auto path = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/autostart/io.github.alttrans.desktop");
     if (!autoStart()) {
         QFile::remove(path);
@@ -133,6 +138,7 @@ void ConfigStore::syncAutostart() const {
     if (!file.open(QIODevice::WriteOnly)) return;
     file.write("[Desktop Entry]\nType=Application\nName=Alt-Trans\nExec=alt-trans --background\nX-GNOME-Autostart-enabled=true\n");
     file.commit();
+#endif
 }
 
 void ConfigStore::loadApiKey() {

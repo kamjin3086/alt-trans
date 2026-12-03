@@ -2,19 +2,29 @@
 
 #include <QObject>
 #include <QString>
+#ifdef Q_OS_WIN
+#include <QAbstractNativeEventFilter>
+#else
 #include <QDBusObjectPath>
 #include <QVariantMap>
+#endif
 
-class HotkeyService final : public QObject {
+class HotkeyService final : public QObject
+#ifdef Q_OS_WIN
+    , private QAbstractNativeEventFilter
+#endif
+{
     Q_OBJECT
     Q_PROPERTY(bool available READ available NOTIFY availabilityChanged)
 
 public:
     explicit HotkeyService(QObject *parent = nullptr);
+#ifdef Q_OS_WIN
+    ~HotkeyService() override;
+#endif
     bool available() const { return m_available; }
 
-    // Uses the XDG GlobalShortcuts portal on Wayland. If the portal is not
-    // available, the controller remains usable from the settings window.
+    // The controller remains usable from settings if native registration fails.
     Q_INVOKABLE bool registerShortcut(const QString &accelerator);
 
 signals:
@@ -24,6 +34,11 @@ signals:
     void error(const QString &message);
 
 private:
+#ifdef Q_OS_WIN
+    bool nativeEventFilter(const QByteArray &eventType, void *message, qintptr *result) override;
+    bool m_available{false};
+    bool m_clipboardRegistered{false};
+#else
     bool registerApplicationIdentity();
     void bindSession(const QString &sessionPath);
 private slots:
@@ -37,4 +52,5 @@ private:
     bool m_waitingForBind{false};
     QString m_shortcut;
     QString m_sessionPath;
+#endif
 };

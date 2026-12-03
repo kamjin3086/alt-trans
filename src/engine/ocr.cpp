@@ -1,5 +1,7 @@
 #include "ocr.h"
 
+#include <QCoreApplication>
+#include <QFile>
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QRect>
@@ -127,7 +129,22 @@ QJsonArray recognize(const QByteArray &png) {
     std::unique_ptr<PIX, decltype(release)> image(pixReadMemPng(reinterpret_cast<const l_uint8 *>(png.constData()), png.size()), release);
     if (!image) throw std::runtime_error("选区没有可识别的图像");
     tesseract::TessBaseAPI ocr;
-    if (ocr.Init(nullptr, "eng+chi_sim") != 0)
+#ifdef Q_OS_WIN
+    const auto datapath = (QCoreApplication::applicationDirPath() + u"/tessdata"_s).toUtf8();
+    // Read via Qt so installations under non-ASCII Windows usernames work.
+    const auto readModel = [](const char *filename, std::vector<char> *data) {
+        QFile file(QString::fromUtf8(filename));
+        if (!file.open(QIODevice::ReadOnly)) return false;
+        const auto contents = file.readAll();
+        data->assign(contents.begin(), contents.end());
+        return !data->empty();
+    };
+    const auto init = ocr.Init(datapath.constData(), 0, "eng+chi_sim", tesseract::OEM_DEFAULT,
+                               nullptr, 0, nullptr, nullptr, false, readModel);
+#else
+    const auto init = ocr.Init(nullptr, "eng+chi_sim");
+#endif
+    if (init != 0)
         throw std::runtime_error("本地 OCR 失败，请检查 Tesseract 英文和简体中文语言包");
     std::vector<std::string> languages;
     ocr.GetLoadedLanguagesAsVector(&languages);

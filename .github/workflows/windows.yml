@@ -1,0 +1,110 @@
+name: Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows.yml', 'src/**', 'qml/**', 'packaging/windows/**', 'models/**', 'CMakeLists.txt', 'vcpkg.json']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+      VCPKG_REVISION: 389fc9ebdbd27df4b0a0889467308fbd21d9ff45
+      TESSDATA_REVISION: 65727574dfcd264acbb0c3e07860e4e9e9b22185
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: true
+      - uses: actions/cache@v4
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-windows-x64-${{ hashFiles('vcpkg.json') }}
+      - name: Prepare CPU libraries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          git init vendor/vcpkg
+          git -C vendor/vcpkg fetch --depth 1 https://github.com/microsoft/vcpkg.git $env:VCPKG_REVISION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C vendor/vcpkg checkout FETCH_HEAD
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & vendor/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git clone --depth 1 --branch v4.8.1 https://github.com/OpenNMT/CTranslate2.git vendor/ct2
+          if ($LASTEXITCODE -or (git -C vendor/ct2 rev-parse HEAD) -ne '0d8bcd362ac75ef860ef161d6f0efad0ae439ff0') { throw 'Unexpected CTranslate2 revision' }
+          git -C vendor/ct2 submodule update --init --depth 1 -- third_party/cpu_features third_party/spdlog third_party/ruy
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C vendor/ct2/third_party/ruy submodule update --init --depth 1 -- third_party/cpuinfo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Compile and test
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G 'Visual Studio 17 2022' -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$pwd/vendor/vcpkg/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows -DALTRANS_CT2_SOURCE_DIR="$pwd/vendor/ct2"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --config Release --parallel 4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir build --build-config Release --output-on-failure
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Stage application and bundled dependencies
+        shell: pwsh
+        run: |
+          cmake --install build --config Release --prefix "$pwd/stage"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem build/vcpkg_installed/x64-windows/bin -Filter '*.dll' | Copy-Item -Destination stage/bin
+          windeployqt --release --qmldir qml stage/bin/alt-trans.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          windeployqt --release stage/bin/alt-trans-engine.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force stage/bin/licenses, stage/bin/tessdata | Out-Null
+          Copy-Item LICENSE stage/bin/licenses/Alt-Trans.txt
+          Copy-Item stage/share/licenses/alt-trans/* stage/bin/licenses/
+          Copy-Item packaging/windows/THIRD-PARTY.md stage/bin/licenses/
+          Get-ChildItem build/vcpkg_installed/x64-windows/share -Directory | ForEach-Object {
+            $notice = Join-Path $_.FullName copyright
+            if (Test-Path $notice) { Copy-Item $notice "stage/bin/licenses/$($_.Name).txt" }
+          }
+          $qtNotices = Join-Path $env:QT_ROOT_DIR 'LICENSES'
+          if (Test-Path $qtNotices) { Copy-Item $qtNotices stage/bin/licenses/Qt -Recurse }
+          foreach ($license in @('GPL-3.0-only.txt', 'LGPL-3.0-only.txt')) {
+            Invoke-WebRequest "https://raw.githubusercontent.com/qt/qtbase/v6.8.3/LICENSES/$license" -OutFile "stage/bin/licenses/Qt-$license"
+          }
+          $base = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$env:TESSDATA_REVISION"
+          $hashes = @{eng='7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'; chi_sim='a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730'}
+          foreach ($lang in $hashes.Keys) {
+            $file = "stage/bin/tessdata/$lang.traineddata"
+            Invoke-WebRequest "$base/$lang.traineddata" -OutFile $file
+            if ((Get-FileHash $file).Hash -ne $hashes[$lang]) { throw "Bad OCR model hash: $lang" }
+          }
+          Invoke-WebRequest "$base/LICENSE" -OutFile stage/bin/licenses/tessdata_fast.txt
+      - name: Build and verify installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+          & $iscc "/DStageDir=$pwd\stage\bin" "/DOutputDir=$pwd\dist" packaging/windows/alt-trans.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $installer = Get-Item dist/*-Setup.exe
+          $installed = Join-Path $env:RUNNER_TEMP 'Alt-Trans installed'
+          $setup = Start-Process $installer.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$installed`"" -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "Installer exit code: $($setup.ExitCode)" }
+          & packaging/windows/smoke.ps1 -InstallDirectory $installed
+          $hash = (Get-FileHash $installer).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Set-Content -Encoding ascii dist/SHA256SUMS-Windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Alt-Trans-Windows-x64
+          path: |
+            dist/*-Setup.exe
+            dist/SHA256SUMS-Windows
+          if-no-files-found: error

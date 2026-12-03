@@ -1,0 +1,10 @@
+{
+  "name": "alt-trans",
+  "version-string": "0.2.1",
+  "builtin-baseline": "389fc9ebdbd27df4b0a0889467308fbd21d9ff45",
+  "dependencies": [
+    {"name": "tesseract", "default-features": false},
+    {"name": "leptonica", "default-features": false},
+    "sentencepiece"
+  ]
+}

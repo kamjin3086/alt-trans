@@ -3,6 +3,7 @@
 #include <QGuiApplication>
 #include <QPixmap>
 #include <QScreen>
+#ifndef Q_OS_WIN
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusPendingCallWatcher>
@@ -35,6 +36,8 @@ public slots:
 };
 }
 
+#endif
+
 QImage ScreenCapture::captureScreen(int screenIndex) {
     const auto screens = QGuiApplication::screens();
     if (screens.isEmpty()) return {};
@@ -48,6 +51,10 @@ QImage ScreenCapture::crop(const QImage &image, const QRect &rect) {
 }
 
 void ScreenCapture::captureViaPortal(QObject *context, std::function<void(QImage)> callback) {
+#ifdef Q_OS_WIN
+    Q_UNUSED(context);
+    callback({});
+#else
     QDBusInterface portal(QStringLiteral("org.freedesktop.portal.Desktop"),
                           QStringLiteral("/org/freedesktop/portal/desktop"),
                           QStringLiteral("org.freedesktop.portal.Screenshot"),
@@ -76,6 +83,9 @@ void ScreenCapture::captureViaPortal(QObject *context, std::function<void(QImage
         if (receiverGuard && (reply.isError() || reply.value().path() != requestPath))
             receiverGuard->complete({});
     });
+#endif
 }
 
+#ifndef Q_OS_WIN
 #include "screencapture.moc"
+#endif

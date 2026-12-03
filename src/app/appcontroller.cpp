@@ -126,6 +126,9 @@ void AppController::openOverlayWithImage(QImage image) {
     m_imageSource = QStringLiteral("image://alttrans/current?v=%1").arg(++m_imageVersion);
     resetSelection();
     emit imageChanged();
+#ifdef Q_OS_WIN
+    emit overlayScreenRequested(m_config.screenIndex());
+#endif
     setOverlayOpen(true);
 }
 
@@ -442,7 +445,11 @@ void AppController::onAnswerFinished(const QString &answer) {
 
 QString AppController::enginePath() const {
     const QDir appDir(QCoreApplication::applicationDirPath());
+#ifdef Q_OS_WIN
+    const auto name = QStringLiteral("alt-trans-engine.exe");
+#else
     const auto name = QStringLiteral("alt-trans-engine");
+#endif
     for (const auto &candidate : {appDir.filePath(name),
                                   appDir.filePath(QStringLiteral("../libexec/alt-trans/") + name),
                                   QDir(QStringLiteral(ALTRANS_ENGINE_INSTALL_DIR)).filePath(name)}) {

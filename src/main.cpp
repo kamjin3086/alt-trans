@@ -1,6 +1,10 @@
 #include "app/appcontroller.h"
 
 #include <QGuiApplication>
+#ifdef Q_OS_WIN
+#include <QScreen>
+#include <QWindow>
+#endif
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickImageProvider>
@@ -85,6 +89,17 @@ int main(int argc, char *argv[]) {
                      [provider](const QImage &image) { provider->publishSnapshot(image); });
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/AltTrans/Main.qml")));
     if (engine.rootObjects().isEmpty()) return 1;
+#ifdef Q_OS_WIN
+    if (auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst())) {
+        QObject::connect(&controller, &AppController::overlayScreenRequested, window, [window](int index) {
+            const auto screens = QGuiApplication::screens();
+            if (screens.isEmpty()) return;
+            auto *screen = screens.at(qBound(0, index, static_cast<int>(screens.size()) - 1));
+            window->setScreen(screen);
+            window->setPosition(screen->geometry().topLeft());
+        });
+    }
+#endif
     if (demo) {
         QTimer::singleShot(400, &controller, &AppController::showOverlay);
     }
