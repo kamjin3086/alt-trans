@@ -253,12 +253,12 @@ ApplicationWindow {
             // Drag the window from the header band, the way a title bar works.
             // Declared before the layout so it sits underneath: the buttons keep
             // their own clicks, and Labels never take mouse events, so pressing
-            // the blank space or the product name starts a system move.
+            // the blank space or the product name starts a system move. The band
+            // is measured from the window edge because the header is nested in
+            // the layout and cannot be anchored to from here.
             MouseArea {
-                anchors.left: settingsHeader.left; anchors.right: settingsHeader.right
-                anchors.top: settingsHeader.top; anchors.bottom: settingsHeader.bottom
-                anchors.leftMargin: -32; anchors.rightMargin: -32
-                anchors.topMargin: -32; anchors.bottomMargin: -12
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                height: 96
                 acceptedButtons: Qt.LeftButton
                 // Returns false where the platform has no system move; the window
                 // keeps its own title bar there, so pressing simply does nothing.
