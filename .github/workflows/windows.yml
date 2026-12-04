@@ -76,13 +76,18 @@ jobs:
           cmake --install build --config Release --prefix "$pwd/stage"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem "build/vcpkg_installed/$env:VCPKG_TRIPLET/bin" -Filter '*.dll' | Copy-Item -Destination stage/bin
-          # --compiler-runtime matters: a clean machine has no MSVC runtime, and
-          # alt-trans.exe then dies with "VCRUNTIME140.dll not found" before any
-          # window appears. The same DLLs are checked below so this cannot regress.
-          windeployqt --release --compiler-runtime --qmldir qml stage/bin/alt-trans.exe
+          windeployqt --release --qmldir qml stage/bin/alt-trans.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           windeployqt --release stage/bin/alt-trans-engine.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # A clean Windows box has no MSVC runtime: alt-trans.exe then dies with
+          # "VCRUNTIME140.dll not found" before a window ever appears. windeployqt
+          # --compiler-runtime does not reliably copy it, so take it from the
+          # Visual Studio redist folder ourselves.
+          $crt = Get-ChildItem 'C:\Program Files*\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT' -Directory -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $crt) { throw 'no VC 143 x64 redist folder on the runner' }
+          Copy-Item (Join-Path $crt.FullName '*.dll') stage/bin/ -Force
           foreach ($dll in @('vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll')) {
             if (-not (Test-Path "stage/bin/$dll")) { throw "stage/bin/$dll missing: the installer must carry the MSVC runtime" }
           }
