@@ -82,7 +82,7 @@ AppController::AppController(QObject *parent)
     if (m_config.offlineModelInstalled() != m_modelInstalled) m_config.setOfflineModelInstalled(m_modelInstalled);
     m_registeredShortcut = m_config.shortcut();
     m_localText.setIdleMinutes(m_config.modelIdleMinutes());
-    connect(&m_hotkey, &HotkeyService::activated, this, &AppController::showOverlay);
+    connect(&m_hotkey, &HotkeyService::activated, this, [this] { emit captureRequested(); });
     connect(&m_hotkey, &HotkeyService::clipboardActivated, this, &AppController::openClipboardTranslation);
     connect(&m_hotkey, &HotkeyService::error, this, [this](const QString &message) { setStatus(message); });
     connect(&m_translation, &TranslationService::finished, this, &AppController::onTranslationFinished);

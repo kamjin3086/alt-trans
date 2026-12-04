@@ -109,6 +109,9 @@ public:
     Q_INVOKABLE void testApiConnection();
 
 signals:
+    // The hotkey asks the interface to get out of the way first: the screenshot is taken
+    // before the overlay appears, so a visible settings window would end up in it.
+    void captureRequested();
     void overlayOpenChanged();
     void sessionResumableChanged();
     void mainWindowRequested();

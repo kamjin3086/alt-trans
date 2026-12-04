@@ -264,6 +264,9 @@ ApplicationWindow {
 
     Connections {
         target: controller
+        // The hotkey goes through the window as well, so the capture never contains the
+        // app itself and there is no window geometry to put back afterwards.
+        function onCaptureRequested() { root.startSelection() }
         function onMainWindowRequested() {
             root.pinnedSettings = true
             Qt.callLater(function() { root.raise(); root.requestActivate() })
