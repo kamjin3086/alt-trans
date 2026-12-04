@@ -14,6 +14,9 @@ ApplicationWindow {
     // page was so it can go back after the result panel closes.
     property rect windowedGeometry: Qt.rect(0, 0, 0, 0)
     property bool hadWindowedGeometry: false
+    // Whether the window was minimized when the overlay took over, so it can go back
+    // to the same state instead of popping up over the result just produced.
+    property bool windowWasMinimized: false
     // Qt writes platform state changes back into `visibility`, which silently breaks a
     // binding on it, so the window state is driven imperatively from the overlay
     // transitions instead of declared. The 0.2.4 corner bug was exactly that binding
@@ -27,12 +30,28 @@ ApplicationWindow {
     Component.onCompleted: root.visible = !launchInBackground
     onOverlayModeChanged: {
         if (overlayMode) {
+            root.windowWasMinimized = root.visibility === Window.Minimized
             if (root.visible && root.visibility !== Window.FullScreen) {
                 root.windowedGeometry = Qt.rect(root.x, root.y, root.width, root.height)
                 root.hadWindowedGeometry = true
             }
+            // Cover the capture screen before switching to full screen. Without this the
+            // first frame is painted where the settings window sat, which reads as a jump
+            // to that screen's top-left corner. Full screen already hides the window
+            // completely, so there is nothing left to minimize.
+            if (root.visible && !root.windowWasMinimized) {
+                root.x = Screen.virtualX
+                root.y = Screen.virtualY
+                root.width = Screen.width
+                root.height = Screen.height
+            }
             root.visibility = Window.FullScreen
             Qt.callLater(function() { root.raise(); root.requestActivate() })
+            return
+        }
+        if (root.windowWasMinimized) {
+            root.windowWasMinimized = false
+            root.visibility = Window.Minimized
             return
         }
         if (root.pinnedSettings || !launchInBackground) {
