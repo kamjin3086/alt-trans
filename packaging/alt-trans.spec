@@ -1,5 +1,5 @@
 Name:           alt-trans
-Version:        0.2.4
+Version:        0.2.5
 Release:        1%{?dist}
 Summary:        Lightweight Wayland screen translation assistant
 License:        MIT AND Apache-2.0 AND BSD-3-Clause
@@ -53,6 +53,19 @@ clipboard translation, and screenshots.
 %{_datadir}/alt-trans
 
 %changelog
+* Fri Dec 04 2026 Alt-Trans contributors - 0.2.5-1
+- Ship the MSVC runtime inside the Windows package: without
+  VCRUNTIME140.dll the app died before creating a window on a clean
+  machine, and CI now fails when a runtime DLL is missing.
+- Stop the window from being left in the top-left corner without a
+  title bar after the overlay closes; the QML binding on
+  Window::visibility died on the first fullscreen round trip, so the
+  window state is driven in code and the saved geometry is restored
+  (or the window is centred) on the way out.
+- Minimise before capturing for both the menu and the hotkey, so the
+  app no longer photographs itself over the text being translated, and
+  stay minimised afterwards instead of popping back over the result.
+
 * Fri Dec 04 2026 Alt-Trans contributors - 0.2.4-1
 - Let the model idle release be configured: never release (new
   default), 5/15/30/60 idle minutes, or release after each job.

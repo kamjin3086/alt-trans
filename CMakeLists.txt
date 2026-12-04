@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(alt-trans VERSION 0.2.4 LANGUAGES CXX)
+project(alt-trans VERSION 0.2.5 LANGUAGES CXX)
 if(MSVC)
     add_compile_options(/utf-8)
 endif()
