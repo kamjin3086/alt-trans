@@ -123,6 +123,13 @@ if(ALTRANS_BUILD_APP)
         install(TARGETS alt-trans RUNTIME DESTINATION bin)
         if(WIN32)
             install(TARGETS alt-trans-engine RUNTIME DESTINATION bin)
+            # A clean Windows box has no MSVC runtime, so ship it next to the
+            # executables: without it alt-trans.exe dies before showing a window.
+            file(TO_CMAKE_PATH "$ENV{VCToolsRedistDir}" altrans_vc_redist_dir)
+            if(altrans_vc_redist_dir AND EXISTS "${altrans_vc_redist_dir}/x64/Microsoft.VC143.CRT")
+                file(GLOB altrans_vc_redist "${altrans_vc_redist_dir}/x64/Microsoft.VC143.CRT/*.dll")
+                install(FILES ${altrans_vc_redist} DESTINATION bin)
+            endif()
         else()
             install(FILES packaging/io.github.alttrans.desktop DESTINATION share/applications)
             install(FILES packaging/io.github.alttrans.metainfo.xml DESTINATION share/metainfo)
