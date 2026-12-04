@@ -75,10 +75,31 @@ ApplicationWindow {
         root.raise()
     }
 
+    // The screenshot is taken before the overlay appears, so clicking 开始框选 with the
+    // settings page still on screen captures the app itself on top of the very text that
+    // is meant to be translated. Minimise first, then capture: the overlay covers the
+    // whole screen anyway, and the window stays minimised when the overlay closes.
+    function startSelection() {
+        if (root.visible && root.visibility !== Window.Minimized) {
+            root.windowWasMinimized = true
+            root.visibility = Window.Minimized
+            selectionDelay.restart()
+        } else {
+            controller.showOverlay()
+        }
+    }
+
+    Timer {
+        id: selectionDelay
+        interval: 350
+        repeat: false
+        onTriggered: controller.showOverlay()
+    }
+
     function centerOnScreen() {
         // A fullscreen window ignores position requests, so leave fullscreen first.
         if (root.visibility === Window.FullScreen) root.visibility = Window.Windowed
-        const target = root.screen ? root.screen.geometry : Qt.rect(0, 0, Screen.width, Screen.height)
+        const target = Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height)
         root.x = Math.round(target.x + (target.width - root.width) / 2)
         root.y = Math.round(target.y + (target.height - root.height) / 2)
         root.raise()
@@ -90,7 +111,7 @@ ApplicationWindow {
         visible: !root.overlayMode
         Menu {
             title: "会话"
-            MenuItem { text: "开始框选"; onTriggered: controller.showOverlay() }
+            MenuItem { text: "开始框选"; onTriggered: root.startSelection() }
             MenuItem { text: "翻译剪贴板"; onTriggered: controller.openClipboardTranslation() }
             MenuItem {
                 visible: controller.sessionResumable
