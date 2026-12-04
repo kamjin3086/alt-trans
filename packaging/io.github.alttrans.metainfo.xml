@@ -8,6 +8,9 @@
   <description><p>框选屏幕区域或复制文字，离线翻译中英文，也可以提取文字和保存截图。</p></description>
   <launchable type="desktop-id">io.github.alttrans.desktop</launchable>
   <releases>
+    <release version="0.2.4" date="2026-12-04">
+      <description><p>模型空闲释放时间可调（默认不释放，可选 5/15/30/60 分钟或立即释放）；采集屏幕默认改为跟随主窗口所在屏幕，后台启动时退到鼠标所在屏，仍可选定某个显示器。</p></description>
+    </release>
     <release version="0.2.3" date="2026-12-03">
       <description><p>新增顶部菜单：会话命令、语言与翻译源切换、快捷键说明、关于；退出蒙版后设置窗口回到原来的位置。默认快捷键改为 Super+Shift+Q（框选）与 Super+Shift+W（剪贴板）。</p></description>
     </release>

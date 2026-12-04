@@ -1,5 +1,5 @@
 Name:           alt-trans
-Version:        0.2.3
+Version:        0.2.4
 Release:        1%{?dist}
 Summary:        Lightweight Wayland screen translation assistant
 License:        MIT AND Apache-2.0 AND BSD-3-Clause
@@ -53,6 +53,13 @@ clipboard translation, and screenshots.
 %{_datadir}/alt-trans
 
 %changelog
+* Fri Dec 04 2026 Alt-Trans contributors - 0.2.4-1
+- Let the model idle release be configured: never release (new
+  default), 5/15/30/60 idle minutes, or release after each job.
+- Capture the screen the main window sits on by default; the
+  pointer's screen and the primary one are fallbacks, and picking
+  a fixed monitor is still available.
+
 * Thu Dec 03 2026 Alt-Trans contributors - 0.2.3-1
 - Add a menu bar with session commands, language and provider
   switching, a shortcut list and an about box, and restore the
