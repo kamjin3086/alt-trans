@@ -100,6 +100,10 @@ public:
     Q_INVOKABLE void installOfflineModel();
     Q_INVOKABLE void openConfigFolder();
     Q_INVOKABLE void openSystemShortcutsSettings();
+
+    // Screen the current overlay reads: the configured one, or the screen the main
+    // window sits on when the setting is left on "follow the window" (-1).
+    int activeScreen() const { return m_activeScreen; }
     Q_INVOKABLE void cancelOfflineModelDownload();
     Q_INVOKABLE void removeOfflineModel();
     Q_INVOKABLE void testApiConnection();
@@ -185,4 +189,7 @@ private:
     QProcess *m_modelProcess{nullptr};
     LocalTextWorker m_localText;
     QStringList m_screens;
+    int m_activeScreen{0};
+
+    int resolveCaptureScreen() const;
 };

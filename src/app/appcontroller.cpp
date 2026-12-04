@@ -5,6 +5,7 @@
 #include <QClipboard>
 #include <QColor>
 #include <QCoreApplication>
+#include <QCursor>
 #include <QDesktopServices>
 #include <QDateTime>
 #include <QDir>
@@ -19,6 +20,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
+#include <QWindow>
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -99,6 +101,28 @@ AppController::AppController(QObject *parent)
     m_hotkey.registerShortcut(m_config.shortcut());
 }
 
+int AppController::resolveCaptureScreen() const {
+    const auto screens = QGuiApplication::screens();
+    if (screens.isEmpty()) return 0;
+    const int configured = m_config.screenIndex();
+    if (configured >= 0) return qBound(0, configured, static_cast<int>(screens.size()) - 1);
+    // "Follow the window": moving the settings window to another monitor changes what
+    // the hotkey reads, which is the least surprising rule once there is more than one
+    // screen. A background start has no visible window, so fall back to the screen the
+    // pointer is on: that is where the user was last looking.
+    const auto windows = QGuiApplication::topLevelWindows();
+    for (const auto *window : windows) {
+        if (!window->isVisible() || !window->screen()) continue;
+        const int index = screens.indexOf(const_cast<QScreen *>(window->screen()));
+        if (index >= 0) return index;
+    }
+    if (const auto *pointer = QGuiApplication::screenAt(QCursor::pos())) {
+        const int index = screens.indexOf(const_cast<QScreen *>(pointer));
+        if (index >= 0) return index;
+    }
+    return qMax(0, screens.indexOf(QGuiApplication::primaryScreen()));
+}
+
 void AppController::setStatus(const QString &text) {
     if (m_status == text) return;
     m_status = text;
@@ -123,7 +147,10 @@ void AppController::showOverlay() {
     setSessionResumable(false);
     if (m_capturePending) return;
 
-    auto image = ScreenCapture::captureScreen(m_config.screenIndex());
+    // Resolve once per session: the selection maths below has to scale against the
+    // same screen that was captured.
+    m_activeScreen = resolveCaptureScreen();
+    auto image = ScreenCapture::captureScreen(m_activeScreen);
     if (!image.isNull()) {
         openOverlayWithImage(std::move(image));
         return;
@@ -150,7 +177,7 @@ void AppController::openOverlayWithImage(QImage image) {
     resetSelection();
     emit imageChanged();
 #ifdef Q_OS_WIN
-    emit overlayScreenRequested(m_config.screenIndex());
+    emit overlayScreenRequested(m_activeScreen);
 #endif
     setOverlayOpen(true);
 }
@@ -297,8 +324,8 @@ void AppController::finishSelection(qreal x, qreal y, qreal width, qreal height)
     }
     m_selection = QRectF(x, y, width, height).normalized();
     const auto screens = QGuiApplication::screens();
-    const int selectedScreen = qBound(0, m_config.screenIndex(), qMax(0, static_cast<int>(screens.size()) - 1));
-    const auto screen = screens.value(selectedScreen, QGuiApplication::primaryScreen());
+    const auto screen = screens.value(qBound(0, m_activeScreen, qMax(0, static_cast<int>(screens.size()) - 1)),
+                                      QGuiApplication::primaryScreen());
     const auto logicalSize = screen ? screen->geometry().size() : m_screenImage.size();
     const double sx = logicalSize.width() > 0 ? static_cast<double>(m_screenImage.width()) / logicalSize.width() : 1.0;
     const double sy = logicalSize.height() > 0 ? static_cast<double>(m_screenImage.height()) / logicalSize.height() : 1.0;

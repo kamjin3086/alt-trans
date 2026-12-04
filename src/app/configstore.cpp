@@ -65,7 +65,8 @@ void ConfigStore::setApiKey(const QString &value) {
     emit changed();
 }
 void ConfigStore::setApiVision(bool value) { if (apiVision() != value) { m_values["apiVision"] = value; save(); emit changed(); } }
-void ConfigStore::setScreenIndex(int value) { value = qMax(0, value); if (screenIndex() != value) { m_values["screenIndex"] = value; save(); emit changed(); } }
+// -1 means "capture the screen the main window is on"; 0 and up are a fixed monitor.
+void ConfigStore::setScreenIndex(int value) { value = qMax(-1, value); if (screenIndex() != value) { m_values["screenIndex"] = value; save(); emit changed(); } }
 void ConfigStore::setAutoStart(bool value) { if (autoStart() != value) { m_values["autoStart"] = value; save(); syncAutostart(); emit changed(); } }
 void ConfigStore::setOfflineModelInstalled(bool value) { if (offlineModelInstalled() != value) { m_values["offlineModelInstalled"] = value; save(); emit changed(); } }
 
@@ -94,7 +95,7 @@ void ConfigStore::setDefaultValues() {
         {"apiBaseUrl", QStringLiteral("https://api.openai.com/v1")},
         {"apiModel", QStringLiteral("gpt-4.1-mini")},
         {"apiVision", true},
-        {"screenIndex", 0},
+        {"screenIndex", -1},
         {"autoStart", true},
         {"offlineModelInstalled", false},
         {"modelIdleMinutes", 0}

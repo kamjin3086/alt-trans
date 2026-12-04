@@ -337,7 +337,14 @@ ApplicationWindow {
                                 onActivated: controller.config.targetLanguage = languageKeys[currentIndex]
                             }
                             Label { text: "采集屏幕"; color: "#5e6879" }
-                            ComboBox { Layout.fillWidth: true; model: controller.screens; currentIndex: controller.config.screenIndex; onActivated: controller.config.screenIndex = currentIndex }
+                            ComboBox {
+                                Layout.fillWidth: true
+                                // The first entry is "follow the window", stored as -1,
+                                // so the list is one ahead of the saved index.
+                                model: ["跟随主窗口所在屏幕"].concat(controller.screens)
+                                currentIndex: controller.config.screenIndex + 1
+                                onActivated: controller.config.screenIndex = currentIndex - 1
+                            }
                             Label { visible: Qt.platform.os !== "windows"; text: "登录时启动"; color: "#5e6879" }
                             Switch { visible: Qt.platform.os !== "windows"; checked: controller.config.autoStart; onToggled: controller.config.autoStart = checked }
                         }
