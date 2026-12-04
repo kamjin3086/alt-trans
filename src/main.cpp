@@ -96,8 +96,9 @@ int main(int argc, char *argv[]) {
             const auto screens = QGuiApplication::screens();
             if (screens.isEmpty()) return;
             auto *screen = screens.at(qBound(0, index, static_cast<int>(screens.size()) - 1));
+            // showFullScreen uses the window's screen, so naming the screen is enough.
+            // Moving the window to its corner as well is what left it stuck there.
             window->setScreen(screen);
-            window->setPosition(screen->geometry().topLeft());
         });
     }
 #endif

@@ -8,54 +8,61 @@ ApplicationWindow {
     // Pinned stays true after the overlay hands the window back to the settings
     // page, so a background launch does not hide the window the user just opened.
     property bool pinnedSettings: false
-    visibility: overlayMode ? Window.FullScreen
-        : (pinnedSettings || !launchInBackground) ? Window.Windowed : Window.Hidden
+    readonly property var appController: controller
+    property bool overlayMode: controller.overlayOpen
+    // The overlay jumps the window to the capture screen; remember where the settings
+    // page was so it can go back after the result panel closes.
+    property rect windowedGeometry: Qt.rect(0, 0, 0, 0)
+    property bool hadWindowedGeometry: false
+    // Qt writes platform state changes back into `visibility`, which silently breaks a
+    // binding on it, so the window state is driven imperatively from the overlay
+    // transitions instead of declared. The 0.2.4 corner bug was exactly that binding
+    // dying on the first fullscreen round trip.
+    title: "Alt-Trans 屏幕助理"
+    color: overlayMode ? "#111318" : "#f5f7fb"
     width: 760
     height: 540
     minimumWidth: 620
     minimumHeight: 440
-    title: "Alt-Trans 屏幕助理"
-    // Going fullscreen and back leaves a captionless window behind on Windows, so
-    // state the frame hints for each mode instead of relying on the default flags.
-    flags: overlayMode ? Qt.Window | Qt.FramelessWindowHint
-        : Qt.Window | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowMinimizeButtonHint
-        | Qt.WindowMaximizeButtonHint | Qt.WindowCloseButtonHint
-    color: overlayMode ? "#111318" : "#f5f7fb"
-    readonly property var appController: controller
-    property bool overlayMode: controller.overlayOpen
-    // The overlay jumps the window to the capture screen's corner; remember where
-    // the settings page was so it can go back after the result panel closes.
-    property rect windowedGeometry: Qt.rect(0, 0, 0, 0)
-    property bool hadWindowedGeometry: false
+    Component.onCompleted: root.visible = !launchInBackground
     onOverlayModeChanged: {
         if (overlayMode) {
-            if (root.visibility !== Window.FullScreen && root.visible) {
+            if (root.visible && root.visibility !== Window.FullScreen) {
                 root.windowedGeometry = Qt.rect(root.x, root.y, root.width, root.height)
                 root.hadWindowedGeometry = true
             }
+            root.visibility = Window.FullScreen
+            Qt.callLater(function() { root.raise(); root.requestActivate() })
             return
         }
-        Qt.callLater(function() {
-            if (!root.pinnedSettings) return
-            if (root.hadWindowedGeometry && root.windowedGeometry.width > 0) {
-                root.width = root.windowedGeometry.width
-                root.height = root.windowedGeometry.height
-                root.x = root.windowedGeometry.x
-                root.y = root.windowedGeometry.y
-            } else {
-                root.centerOnScreen()
-            }
-        })
+        if (root.pinnedSettings || !launchInBackground) {
+            root.visibility = Window.Windowed
+            Qt.callLater(root.restoreWindowedGeometry)
+        } else {
+            root.visibility = Window.Hidden
+        }
+    }
+
+    function restoreWindowedGeometry() {
+        if (!root.visible) return
+        if (root.hadWindowedGeometry && root.windowedGeometry.width > 0) {
+            root.width = root.windowedGeometry.width
+            root.height = root.windowedGeometry.height
+            root.x = root.windowedGeometry.x
+            root.y = root.windowedGeometry.y
+        } else {
+            root.centerOnScreen()
+        }
+        root.raise()
     }
 
     function centerOnScreen() {
+        // A fullscreen window ignores position requests, so leave fullscreen first.
+        if (root.visibility === Window.FullScreen) root.visibility = Window.Windowed
         const target = root.screen ? root.screen.geometry : Qt.rect(0, 0, Screen.width, Screen.height)
         root.x = Math.round(target.x + (target.width - root.width) / 2)
         root.y = Math.round(target.y + (target.height - root.height) / 2)
-    }
-    onVisibilityChanged: {
-        if (root.visibility === Window.FullScreen)
-            Qt.callLater(function() { if (root.overlayMode) root.requestActivate() })
+        root.raise()
     }
 
     menuBar: MenuBar {
