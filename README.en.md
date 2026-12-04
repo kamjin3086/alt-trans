@@ -39,7 +39,7 @@ The default capture shortcut is `Super+Shift+Q` and clipboard translation is `Su
 | Offline translation | English → Simplified Chinese and Simplified Chinese → English |
 | Optional online translation | OCR still runs locally. Recognized text is sent to the OpenAI-compatible API you configure. Available target languages depend on that service, not the offline engine. |
 
-Offline mode does not upload screenshots or text. If you separately enable and use **问屏幕** (Ask about screen), the selected image is sent to your configured vision API. Model caching is on by default: it keeps only the last used offline translation direction and releases it after about two idle minutes.
+Offline mode does not upload screenshots or text. If you separately enable and use **问屏幕** (Ask about screen), the selected image is sent to your configured vision API. The model cache never releases by default (it keeps only the last used offline translation direction); choose an idle timeout, or release after every job, under **设置 → 翻译与模型** (Translation and models).
 
 ## Development and license
 

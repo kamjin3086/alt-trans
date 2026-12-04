@@ -31,7 +31,7 @@ int main(int argc, char **argv) {
         worker.submit(executable, args, {{QStringLiteral("sequence"), 2}}, [&, firstPid](const QJsonObject &second) {
             if (second.value(QStringLiteral("pid")).toInt() != firstPid ||
                 second.value(QStringLiteral("sequence")).toInt() != 2) { app.exit(3); return; }
-            worker.setKeepWarm(false);
+            worker.setIdleMinutes(-1);
             worker.submit(executable, args, {}, [&, firstPid](const QJsonObject &third) {
                 const auto thirdPid = third.value(QStringLiteral("pid")).toInt();
                 if (!thirdPid || thirdPid == firstPid) { app.exit(4); return; }

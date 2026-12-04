@@ -32,7 +32,11 @@ bool ConfigStore::apiVision() const { return m_values.value("apiVision").toBool(
 int ConfigStore::screenIndex() const { return m_values.value("screenIndex").toInt(); }
 bool ConfigStore::autoStart() const { return m_values.value("autoStart").toBool(); }
 bool ConfigStore::offlineModelInstalled() const { return m_values.value("offlineModelInstalled").toBool(); }
-bool ConfigStore::keepModelWarm() const { return m_values.value("keepModelWarm").toBool(); }
+// 0 keeps the engine loaded until the app quits, -1 releases it after every job, and
+// anything above is the idle window in minutes.
+int ConfigStore::modelIdleMinutes() const {
+    return m_values.value(QStringLiteral("modelIdleMinutes")).toInt();
+}
 
 void ConfigStore::setShortcut(const QString &value) { const auto normalized = value.trimmed(); if (normalized.isEmpty() || shortcut() == normalized) return; m_values["shortcut"] = normalized; save(); emit changed(); }
 void ConfigStore::setDefaultAction(const QString &value) { if (defaultAction() != value) { m_values["defaultAction"] = value; save(); emit changed(); } }
@@ -65,9 +69,9 @@ void ConfigStore::setScreenIndex(int value) { value = qMax(0, value); if (screen
 void ConfigStore::setAutoStart(bool value) { if (autoStart() != value) { m_values["autoStart"] = value; save(); syncAutostart(); emit changed(); } }
 void ConfigStore::setOfflineModelInstalled(bool value) { if (offlineModelInstalled() != value) { m_values["offlineModelInstalled"] = value; save(); emit changed(); } }
 
-void ConfigStore::setKeepModelWarm(bool value) {
-    if (keepModelWarm() == value) return;
-    m_values["keepModelWarm"] = value;
+void ConfigStore::setModelIdleMinutes(int value) {
+    if (modelIdleMinutes() == value) return;
+    m_values["modelIdleMinutes"] = value;
     save();
     emit changed();
 }
@@ -93,7 +97,7 @@ void ConfigStore::setDefaultValues() {
         {"screenIndex", 0},
         {"autoStart", true},
         {"offlineModelInstalled", false},
-        {"keepModelWarm", true}
+        {"modelIdleMinutes", 0}
     };
 }
 
@@ -109,6 +113,11 @@ void ConfigStore::load() {
     for (auto it = object.begin(); it != object.end(); ++it) {
         if (m_values.contains(it.key())) m_values[it.key()] = it.value();
     }
+    // Older builds stored a warm/cold switch with a fixed two-minute idle window. Keep
+    // anyone who turned caching off from suddenly holding the model in memory; the rest
+    // get the new default of never releasing.
+    if (object.contains(QStringLiteral("keepModelWarm")) && !object.contains(QStringLiteral("modelIdleMinutes")))
+        m_values[QStringLiteral("modelIdleMinutes")] = object.value(QStringLiteral("keepModelWarm")).toBool(true) ? 0 : -1;
     if (defaultAction() != QStringLiteral("translate") && defaultAction() != QStringLiteral("extract")
         && defaultAction() != QStringLiteral("screenshot")) m_values["defaultAction"] = QStringLiteral("translate");
     loadApiKey();

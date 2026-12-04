@@ -109,11 +109,29 @@ ApplicationWindow {
                 }
             }
             MenuSeparator {}
-            MenuItem {
-                text: "保留最近使用的模型"
-                checkable: true
-                checked: controller.config.keepModelWarm
-                onTriggered: controller.config.keepModelWarm = checked
+            Menu {
+                title: "空闲释放模型"
+                MenuItem {
+                    text: "不释放"
+                    checkable: true
+                    checked: controller.config.modelIdleMinutes === 0
+                    onTriggered: controller.config.modelIdleMinutes = 0
+                }
+                Repeater {
+                    model: [5, 15, 30, 60]
+                    MenuItem {
+                        text: modelData + " 分钟后"
+                        checkable: true
+                        checked: controller.config.modelIdleMinutes === modelData
+                        onTriggered: controller.config.modelIdleMinutes = modelData
+                    }
+                }
+                MenuItem {
+                    text: "每次翻译后立即释放"
+                    checkable: true
+                    checked: controller.config.modelIdleMinutes === -1
+                    onTriggered: controller.config.modelIdleMinutes = -1
+                }
             }
             MenuItem {
                 visible: Qt.platform.os !== "windows"
@@ -364,14 +382,18 @@ ApplicationWindow {
                                     Label {
                                         Layout.fillWidth: true
                                         wrapMode: Text.Wrap
-                                        text: "加快连续翻译。首次翻译时加载，空闲 2 分钟后释放。"
+                                        text: "加快连续翻译。首次翻译时加载，这里决定什么时候把模型从内存里放掉。"
                                         color: "#526478"
                                     }
                                 }
-                                Switch {
-                                    checked: controller.config.keepModelWarm
-                                    Accessible.name: "保留最近使用的模型"
-                                    onToggled: controller.config.keepModelWarm = checked
+                                ComboBox {
+                                    id: modelIdleChoice
+                                    property var values: [0, 5, 15, 30, 60, -1]
+                                    Layout.preferredWidth: 150
+                                    Accessible.name: "空闲释放模型"
+                                    model: ["不释放", "5 分钟", "15 分钟", "30 分钟", "60 分钟", "立即释放"]
+                                    currentIndex: values.indexOf(controller.config.modelIdleMinutes)
+                                    onActivated: controller.config.modelIdleMinutes = values[currentIndex]
                                 }
                             }
                             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#d7e0e9" }

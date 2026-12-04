@@ -79,7 +79,7 @@ AppController::AppController(QObject *parent)
     m_modelPartialBytes = partialDownloadBytes();
     if (m_config.offlineModelInstalled() != m_modelInstalled) m_config.setOfflineModelInstalled(m_modelInstalled);
     m_registeredShortcut = m_config.shortcut();
-    m_localText.setKeepWarm(m_config.keepModelWarm());
+    m_localText.setIdleMinutes(m_config.modelIdleMinutes());
     connect(&m_hotkey, &HotkeyService::activated, this, &AppController::showOverlay);
     connect(&m_hotkey, &HotkeyService::clipboardActivated, this, &AppController::openClipboardTranslation);
     connect(&m_hotkey, &HotkeyService::error, this, [this](const QString &message) { setStatus(message); });
@@ -91,7 +91,7 @@ AppController::AppController(QObject *parent)
         emit resultChanged();
     });
     connect(&m_config, &ConfigStore::changed, this, [this] {
-        m_localText.setKeepWarm(m_config.keepModelWarm());
+        m_localText.setIdleMinutes(m_config.modelIdleMinutes());
         if (m_registeredShortcut == m_config.shortcut()) return;
         m_registeredShortcut = m_config.shortcut();
         m_hotkey.registerShortcut(m_registeredShortcut);

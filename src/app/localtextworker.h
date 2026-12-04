@@ -18,7 +18,9 @@ public:
 
     void submit(const QString &program, const QStringList &arguments, const QJsonObject &request, Completion completion);
     void cancel();
-    void setKeepWarm(bool keepWarm);
+    // 0 keeps the engine loaded until the app quits, -1 releases it right after a job,
+    // and any other value is the idle window in minutes.
+    void setIdleMinutes(int minutes);
     void releaseModel();
 
 private:
@@ -30,6 +32,6 @@ private:
     QTimer m_deadline;
     Completion m_completion;
     QByteArray m_request;
-    bool m_keepWarm{true};
+    int m_idleMinutes{0};
     bool m_releaseAfterJob{false};
 };

@@ -17,7 +17,7 @@ class ConfigStore final : public QObject {
     Q_PROPERTY(int screenIndex READ screenIndex WRITE setScreenIndex NOTIFY changed)
     Q_PROPERTY(bool autoStart READ autoStart WRITE setAutoStart NOTIFY changed)
     Q_PROPERTY(bool offlineModelInstalled READ offlineModelInstalled WRITE setOfflineModelInstalled NOTIFY changed)
-    Q_PROPERTY(bool keepModelWarm READ keepModelWarm WRITE setKeepModelWarm NOTIFY changed)
+    Q_PROPERTY(int modelIdleMinutes READ modelIdleMinutes WRITE setModelIdleMinutes NOTIFY changed)
 
 public:
     explicit ConfigStore(QObject *parent = nullptr);
@@ -33,7 +33,7 @@ public:
     int screenIndex() const;
     bool autoStart() const;
     bool offlineModelInstalled() const;
-    bool keepModelWarm() const;
+    int modelIdleMinutes() const;
 
     void setShortcut(const QString &value);
     void setDefaultAction(const QString &value);
@@ -46,7 +46,7 @@ public:
     void setScreenIndex(int value);
     void setAutoStart(bool value);
     void setOfflineModelInstalled(bool value);
-    void setKeepModelWarm(bool value);
+    void setModelIdleMinutes(int value);
 
     Q_INVOKABLE void resetDefaults();
     Q_INVOKABLE QString configPath() const;

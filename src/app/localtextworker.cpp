@@ -8,7 +8,6 @@ using namespace Qt::StringLiterals;
 
 LocalTextWorker::LocalTextWorker(QObject *parent) : QObject(parent) {
     m_idle.setSingleShot(true);
-    m_idle.setInterval(120000);
     connect(&m_idle, &QTimer::timeout, this, &LocalTextWorker::stopProcess);
     m_deadline.setSingleShot(true);
     m_deadline.setInterval(60000);
@@ -76,9 +75,11 @@ void LocalTextWorker::cancel() {
     stopProcess();
 }
 
-void LocalTextWorker::setKeepWarm(bool keepWarm) {
-    m_keepWarm = keepWarm;
-    if (!m_keepWarm && !m_completion) stopProcess();
+void LocalTextWorker::setIdleMinutes(int minutes) {
+    m_idleMinutes = minutes;
+    if (m_idleMinutes < 0 && !m_completion) stopProcess();
+    else if (m_idleMinutes > 0 && m_process && !m_completion) m_idle.start(m_idleMinutes * 60'000);
+    else if (m_idleMinutes <= 0) m_idle.stop();
 }
 
 void LocalTextWorker::releaseModel() {
@@ -90,8 +91,8 @@ void LocalTextWorker::finish(const QJsonObject &response) {
     m_deadline.stop();
     auto completion = std::exchange(m_completion, {});
     const bool release = std::exchange(m_releaseAfterJob, false);
-    if (!m_keepWarm || release) stopProcess();
-    else if (m_process) m_idle.start();
+    if (m_idleMinutes < 0 || release) stopProcess();
+    else if (m_process && m_idleMinutes > 0) m_idle.start(m_idleMinutes * 60'000);
     if (completion) completion(response);
 }
 
